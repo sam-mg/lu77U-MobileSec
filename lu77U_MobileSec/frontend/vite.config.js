@@ -18,7 +18,10 @@ function projectMeta() {
   const toml = readFileSync(resolve(here, "../../pyproject.toml"), "utf8");
   const section = (name) => {
     const match = toml.match(
-      new RegExp(`^\\[${name.replace(".", "\\.")}\\]([\\s\\S]*?)(?=^\\[|\\Z)`, "m"),
+      new RegExp(
+        `^\\[${name.replace(".", "\\.")}\\]([\\s\\S]*?)(?=^\\[|\\Z)`,
+        "m",
+      ),
     );
     return match ? match[1] : "";
   };
@@ -65,7 +68,11 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      "/api": { target: "http://127.0.0.1:8000", changeOrigin: true, ws: true },
+      "/api": {
+        target: "http://127.0.0.1:8000",
+        changeOrigin: true,
+        ws: true,
+      },
     },
   },
 });

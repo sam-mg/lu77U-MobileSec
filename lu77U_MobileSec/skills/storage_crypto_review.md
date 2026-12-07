@@ -1,13 +1,13 @@
 # Local Storage and Cryptography Review
 
-Two questions decide every storage finding: **what is the value**, and **who can
-read where it lands**. Two decide every crypto finding: **where does the key
-come from**, and **does the scheme protect integrity as well as secrecy**.
+Two questions decide every storage finding: **what is the value**, and **who
+can read where it lands**. Two decide every crypto finding: **where does the
+key come from**, and **does the scheme protect integrity as well as secrecy**.
 
 ## Where data lands on Android
 
 | Location | Who can read it |
-|---|---|
+| --- | --- |
 | `shared_prefs/*.xml`, `databases/*.db` (with `-wal`/`-journal`), `files/`, `cache/`, `app_webview/` | the app; anyone with root, a debuggable build (`run-as`), or a backup when `allowBackup` permits |
 | `/sdcard/`, `getExternalFilesDir` on old Android, `MediaStore` | other apps with storage permission on older versions; the user |
 | logcat (`Log.*`, `System.out`, `console.log`, Dart `print`) | `adb`; on Android 4.0 and earlier, any app with `READ_LOGS` |
@@ -16,8 +16,8 @@ come from**, and **does the scheme protect integrity as well as secrecy**.
 | screenshots and the recents thumbnail | anyone with the device, unless `FLAG_SECURE` is set |
 
 Framework stores are the same files under other names: AsyncStorage (SQLite
-`RKStorage`/`AsyncStorage`), MMKV without an encryption key, Hive boxes without a
-cipher, Flutter `shared_preferences`, Xamarin `Preferences`, Realm without an
+`RKStorage`/`AsyncStorage`), MMKV without an encryption key, Hive boxes without
+a cipher, Flutter `shared_preferences`, Xamarin `Preferences`, Realm without an
 encryption key. Encrypted options: Jetpack `EncryptedSharedPreferences`/
 `EncryptedFile` (or Tink), SQLCipher, `flutter_secure_storage`,
 `react-native-encrypted-storage`, MMKV or Realm with a key from the Keystore.
@@ -35,7 +35,7 @@ types; `FLAG_SECURE` on screens that show secrets.
 ## Keys
 
 | Where the key comes from | Verdict |
-|---|---|
+| --- | --- |
 | a string or byte-array literal, `BuildConfig`, `strings.xml`, assets, gradle properties | hardcoded: anyone with the APK has it |
 | a native library constant or an XOR-masked array | hardcoded, one step further away: a hook on the cipher call or the export prints it |
 | derived from a device ID, package name, signing certificate or timestamp | predictable: every input is public |
@@ -46,9 +46,9 @@ Obfuscation, native code and string encryption change none of these verdicts.
 
 ## Schemes
 
-- **Algorithm and mode.** `Cipher.getInstance("AES")` defaults to ECB. ECB, DES,
-  3DES, RC4 and Blowfish are broken or obsolete. CBC without a MAC is malleable
-  and can leak plaintext through padding errors. Use AES-GCM or
+- **Algorithm and mode.** `Cipher.getInstance("AES")` defaults to ECB. ECB,
+  DES, 3DES, RC4 and Blowfish are broken or obsolete. CBC without a MAC is
+  malleable and can leak plaintext through padding errors. Use AES-GCM or
   ChaCha20-Poly1305.
 - **IV and nonce.** A zero, constant or key-derived IV, or a GCM nonce reused
   under the same key. Each encryption needs a fresh random IV from
@@ -61,16 +61,16 @@ Obfuscation, native code and string encryption change none of these verdicts.
   returns the input, a default, or `true` fails open.
 - **Home-made schemes.** XOR with a fixed string, Base64 called encryption,
   custom substitution loops. Name what they are.
-- **Plaintext left behind.** Decrypting to a temp file or cache and not deleting
-  it undoes the encryption.
+- **Plaintext left behind.** Decrypting to a temp file or cache and not
+  deleting it undoes the encryption.
 
 ## Native code
 
-Keys and tables in `.so` files sit in `.rodata`: AES S-box bytes
-(`63 7c 77 7b`), SHA-256 round constants, ChaCha's `"expand 32-byte k"` mark a
-crypto routine. A key passed across JNI as a `byte[]` or `String` is visible to
-a hook on either side. Comparing MACs with `memcmp` or `strcmp` leaks timing.
-See `native_library_analysis`.
+Keys and tables in `.so` files sit in `.rodata`: AES S-box bytes (`63 7c 77
+7b`), SHA-256 round constants, ChaCha's `"expand 32-byte k"` mark a crypto
+routine. A key passed across JNI as a `byte[]` or `String` is visible to a hook
+on either side. Comparing MACs with `memcmp` or `strcmp` leaks timing. See
+`native_library_analysis`.
 
 ## Proving it
 

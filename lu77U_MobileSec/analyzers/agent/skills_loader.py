@@ -3,7 +3,8 @@
 Module: lu77U_MobileSec.analyzers.agent.skills_loader
 
 Purpose:
-    Load the analysis skills the agent is given: the built-in ones that ship with the tool and the user's own, with the user's taking precedence.
+    Load the analysis skills the agent is given: the built-in ones that ship
+    with the tool and the user's own, with the user's taking precedence.
 
 Responsibilities:
     Locate skill files, list them, and assemble the text handed to the agent.
@@ -12,10 +13,22 @@ Dependencies:
     The configuration directory.
 
 Implementation notes:
-    Skills are prompt fragments describing how to look for a class of issue. Keeping them as files rather than in code lets a user add or replace one without touching the tool, which is the point of the user directory. CORE_SKILLS gives each framework the one skill that carries its reporting contract; PROFILE_SKILLS adds any further skill every region of that framework needs, such as the guide to reading Flutter's recovered output, which no single region's signals would reliably select. The cross-platform frameworks also always get the business-logic and deep-link guidance: their logic lives in JavaScript or Dart rather than in components a manifest scan flags, and benchmark scans of both repeatedly missed a client-side entitlement gate and a deep link that acted on arrival.
+    Skills are prompt fragments describing how to look for a class of issue.
+    Keeping them as files rather than in code lets a user add or replace one
+    without touching the tool, which is the point of the user directory.
+    CORE_SKILLS gives each framework the one skill that carries its reporting
+    contract; PROFILE_SKILLS adds any further skill every region of that
+    framework needs, such as the guide to reading Flutter's recovered output,
+    which no single region's signals would reliably select. The cross-platform
+    frameworks also always get the business-logic and deep-link guidance: their
+    logic lives in JavaScript or Dart rather than in components a manifest scan
+    flags, and benchmark scans of both repeatedly missed a client-side
+    entitlement gate and a deep link that acted on arrival.
 
 Security considerations:
-    A skill becomes part of the agent's instructions, so an uploaded one influences what the scan looks for. Upload validation lives in the settings service; this module only reads what is already there.
+    A skill becomes part of the agent's instructions, so an uploaded one
+    influences what the scan looks for. Upload validation lives in the settings
+    service; this module only reads what is already there.
 """
 
 from pathlib import Path
@@ -37,14 +50,24 @@ CORE_SKILLS = {
 }
 
 PROFILE_SKILLS = {
-    "flutter": ("flutter_reverse_engineering", "business_logic_abuse", "deeplink_clipboard_trust"),
-    "react_native": ("react_native_reverse_engineering", "business_logic_abuse", "deeplink_clipboard_trust"),
+    "flutter": (
+        "flutter_reverse_engineering",
+        "business_logic_abuse",
+        "deeplink_clipboard_trust",
+    ),
+    "react_native": (
+        "react_native_reverse_engineering",
+        "business_logic_abuse",
+        "deeplink_clipboard_trust",
+    ),
 }
+
 
 def user_skills_dir() -> Path:
     """
     Purpose:
-        Return the directory holding the user's own skills, creating it if needed.
+        Return the directory holding the user's own skills, creating it if
+        needed.
 
     Returns:
         The directory.
@@ -55,6 +78,7 @@ def user_skills_dir() -> Path:
     path = get_config_dir() / "skills"
     path.mkdir(parents=True, exist_ok=True)
     return path
+
 
 def skill_path(name: str) -> Optional[Path]:
     """
@@ -68,7 +92,10 @@ def skill_path(name: str) -> Optional[Path]:
         The path, or None when no such skill exists.
 
     Implementation notes:
-        The user directory is searched before the built-in one, so a user skill sharing a name shadows the shipped version. That is the intended way to replace a built-in rather than edit it in place, where an upgrade would overwrite it.
+        The user directory is searched before the built-in one, so a user skill
+        sharing a name shadows the shipped version. That is the intended way to
+        replace a built-in rather than edit it in place, where an upgrade would
+        overwrite it.
     """
     if not name:
         return None
@@ -77,6 +104,7 @@ def skill_path(name: str) -> Optional[Path]:
         if candidate.is_file():
             return candidate
     return None
+
 
 def available_skills() -> List[str]:
     """
@@ -87,11 +115,13 @@ def available_skills() -> List[str]:
         The skill names, sorted and deduplicated.
 
     Implementation notes:
-        Deduplicated by name, since a shadowing user skill and the built-in it replaces are one skill from the agent's point of view.
+        Deduplicated by name, since a shadowing user skill and the built-in it
+        replaces are one skill from the agent's point of view.
     """
     names = {p.stem for p in SKILLS_DIR.glob("*.md")}
     names |= {p.stem for p in user_skills_dir().glob("*.md")}
     return sorted(names)
+
 
 def load_skill(name: str, verbose: bool = False) -> str:
     """
@@ -106,7 +136,8 @@ def load_skill(name: str, verbose: bool = False) -> str:
         The skill text, or an empty string when it does not exist.
 
     Implementation notes:
-        A missing skill returns empty rather than raising, so a stale reference degrades the guidance rather than failing the analysis.
+        A missing skill returns empty rather than raising, so a stale reference
+        degrades the guidance rather than failing the analysis.
     """
     path = skill_path(name)
     if path is None:
@@ -114,7 +145,10 @@ def load_skill(name: str, verbose: bool = False) -> str:
         return ""
     return path.read_text(encoding="utf-8", errors="ignore")
 
-def load_skills(names: Iterable[str], verbose: bool = False, core: str = CORE_SKILL) -> str:
+
+def load_skills(
+    names: Iterable[str], verbose: bool = False, core: str = CORE_SKILL
+) -> str:
     """
     Purpose:
         Assemble the skill text handed to the agent for one region.
@@ -128,7 +162,12 @@ def load_skills(names: Iterable[str], verbose: bool = False, core: str = CORE_SK
         The combined text.
 
     Implementation notes:
-        The core skill is prepended unconditionally, because it carries the output contract and the scoring instructions that every agent needs regardless of what it is looking at. Order is preserved and duplicates removed, so a region whose families overlap does not receive the same guidance twice -- which wastes context and, in practice, makes a model weight the repeated instruction more heavily than intended.
+        The core skill is prepended unconditionally, because it carries the
+        output contract and the scoring instructions that every agent needs
+        regardless of what it is looking at. Order is preserved and duplicates
+        removed, so a region whose families overlap does not receive the same
+        guidance twice -- which wastes context and, in practice, makes a model
+        weight the repeated instruction more heavily than intended.
     """
     ordered, seen = [], set()
     for name in [core, *names]:

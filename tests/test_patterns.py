@@ -3,23 +3,32 @@
 Module: test_patterns
 
 Purpose:
-    The shared credential and endpoint patterns, and that all four graph builders use the same ones.
+    The shared credential and endpoint patterns, and that all four graph
+    builders use the same ones.
 
 Responsibilities:
-    Pin classification, the public-identifier flag, the extraction helpers, and the single-source-of-truth wiring.
+    Pin classification, the public-identifier flag, the extraction helpers, and
+    the single-source-of-truth wiring.
 
 Dependencies:
     pytest, and the shared pattern table with its helpers.
 
 Security considerations:
-    The Google key is assembled at runtime rather than written as one literal, so the source carries nothing a secret scanner reports as a leaked credential while the value still matches the pattern under test.
+    The Google key is assembled at runtime rather than written as one literal,
+    so the source carries nothing a secret scanner reports as a leaked
+    credential while the value still matches the pattern under test.
 """
 
 import pytest
 
 from lu77U_MobileSec.analyzers.agent.patterns import (
-    SECRET_PATTERNS, SECRET_RE, STRING_LITERAL_RE, classify_secret,
-    collect_node_strings, find_endpoints, find_secrets,
+    SECRET_PATTERNS,
+    SECRET_RE,
+    STRING_LITERAL_RE,
+    classify_secret,
+    collect_node_strings,
+    find_endpoints,
+    find_secrets,
 )
 
 GOOGLE_API_KEY = "AIza" + "A" * 35
@@ -28,23 +37,52 @@ GOOGLE_API_KEY = "AIza" + "A" * 35
 class TestTypedClassification:
     """
     Purpose:
-        That a value is classified as the right kind of credential, at the right severity.
+        That a value is classified as the right kind of credential, at the
+        right severity.
     """
-    @pytest.mark.parametrize("value,expected,severity", [
-        ("AKIAIOSFODNN7EXAMPLE", "AWS Access Key ID", "Critical"),
-        (GOOGLE_API_KEY, "Google API Key", "High"),
-        ("sk_live_abcdefghij1234567890", "Stripe Secret Key", "Critical"),
-        ("pk_test_abcdefghij1234567890", "Stripe Publishable Key", "Medium"),
-        ("https://my-app-123.firebaseio.com", "Firebase Database URL", "Informational"),
-        ("ghp_abcdefghijklmnopqrstuvwxyz0123456789", "GitHub Token", "High"),
-        ("ghu_abcdefghijklmnopqrstuvwxyz0123456789", "GitHub Token", "High"),
-        ("ghr_abcdefghijklmnopqrstuvwxyz0123456789", "GitHub Token", "High"),
-        ("github_pat_" + "a" * 22 + "_" + "b" * 59, "GitHub Fine-Grained Token", "High"),
-        ("-----BEGIN RSA PRIVATE KEY-----", "RSA Private Key", "Critical"),
-        ("eyJhbGciOi.eyJzdWIiOi.SflKxwRJSM", "JWT", "High"),
-        ("xoxb-1234567890-abcdefghijkl", "Slack Token", "High"),
-        ("192.168.1.50", "Private Network Address", "Informational"),
-    ])
+
+    @pytest.mark.parametrize(
+        "value,expected,severity",
+        [
+            ("AKIAIOSFODNN7EXAMPLE", "AWS Access Key ID", "Critical"),
+            (GOOGLE_API_KEY, "Google API Key", "High"),
+            ("sk_live_abcdefghij1234567890", "Stripe Secret Key", "Critical"),
+            (
+                "pk_test_abcdefghij1234567890",
+                "Stripe Publishable Key",
+                "Medium",
+            ),
+            (
+                "https://my-app-123.firebaseio.com",
+                "Firebase Database URL",
+                "Informational",
+            ),
+            (
+                "ghp_abcdefghijklmnopqrstuvwxyz0123456789",
+                "GitHub Token",
+                "High",
+            ),
+            (
+                "ghu_abcdefghijklmnopqrstuvwxyz0123456789",
+                "GitHub Token",
+                "High",
+            ),
+            (
+                "ghr_abcdefghijklmnopqrstuvwxyz0123456789",
+                "GitHub Token",
+                "High",
+            ),
+            (
+                "github_pat_" + "a" * 22 + "_" + "b" * 59,
+                "GitHub Fine-Grained Token",
+                "High",
+            ),
+            ("-----BEGIN RSA PRIVATE KEY-----", "RSA Private Key", "Critical"),
+            ("eyJhbGciOi.eyJzdWIiOi.SflKxwRJSM", "JWT", "High"),
+            ("xoxb-1234567890-abcdefghijkl", "Slack Token", "High"),
+            ("192.168.1.50", "Private Network Address", "Informational"),
+        ],
+    )
     def test_known_credential_shapes(self, value, expected, severity):
         """
         Purpose:
@@ -70,40 +108,57 @@ class TestTypedClassification:
     def test_specific_patterns_win_over_generic(self):
         """
         Purpose:
-            Pin that a provider-specific key is not claimed by the generic key pattern.
+            Pin that a provider-specific key is not claimed by the generic key
+            pattern.
 
         Implementation notes:
-            Ordering decides this, because the first match wins. A generic match would carry the wrong severity and lose the public flag, which is exactly the misclassification the next tests exist to prevent.
+            Ordering decides this, because the first match wins. A generic
+            match would carry the wrong severity and lose the public flag,
+            which is exactly the misclassification the next tests exist to
+            prevent.
         """
         assert classify_secret(GOOGLE_API_KEY).name == "Google API Key"
 
-    @pytest.mark.parametrize("value,name", [
-        ("https://my-app-123.firebaseio.com", "Firebase Database URL"),
-        ("1:123456789012:android:abcdef0123456789", "Firebase App ID"),
-        ("123456789-abcdefghij.apps.googleusercontent.com", "Google OAuth Client ID"),
-    ])
+    @pytest.mark.parametrize(
+        "value,name",
+        [
+            ("https://my-app-123.firebaseio.com", "Firebase Database URL"),
+            ("1:123456789012:android:abcdef0123456789", "Firebase App ID"),
+            (
+                "123456789-abcdefghij.apps.googleusercontent.com",
+                "Google OAuth Client ID",
+            ),
+        ],
+    )
     def test_public_identifiers_are_flagged_as_public(self, value, name):
         """
         Purpose:
-            Pin that identifiers designed to ship in an app are marked public and scored informational.
+            Pin that identifiers designed to ship in an app are marked public
+            and scored informational.
 
         Parameters:
             value: The candidate value.
             name: The pattern name it must match.
 
         Implementation notes:
-            Scoring these as hardcoded credentials put them beside real embedded passwords at the same standards identifier and severity, which inflated the middling count and taught readers to skim the whole hardcoded category. That is how a genuine one gets missed.
+            Scoring these as hardcoded credentials put them beside real
+            embedded passwords at the same standards identifier and severity,
+            which inflated the middling count and taught readers to skim the
+            whole hardcoded category. That is how a genuine one gets missed.
         """
         hit = classify_secret(value)
         assert hit is not None and hit.name == name
         assert hit.public is True
         assert hit.severity == "Informational"
 
-    @pytest.mark.parametrize("value,name", [
-        ("AKIAIOSFODNN7EXAMPLE", "AWS Access Key ID"),
-        ("-----BEGIN RSA PRIVATE KEY-----", "RSA Private Key"),
-        ("sk_live_abcdefghij1234567890", "Stripe Secret Key"),
-    ])
+    @pytest.mark.parametrize(
+        "value,name",
+        [
+            ("AKIAIOSFODNN7EXAMPLE", "AWS Access Key ID"),
+            ("-----BEGIN RSA PRIVATE KEY-----", "RSA Private Key"),
+            ("sk_live_abcdefghij1234567890", "Stripe Secret Key"),
+        ],
+    )
     def test_real_secrets_are_not_marked_public(self, value, name):
         """
         Purpose:
@@ -114,7 +169,9 @@ class TestTypedClassification:
             name: The pattern name it must match.
 
         Implementation notes:
-            The inverse of the previous test, and the more dangerous direction: a real key wrongly marked public would be demoted to informational and effectively hidden.
+            The inverse of the previous test, and the more dangerous direction:
+            a real key wrongly marked public would be demoted to informational
+            and effectively hidden.
         """
         hit = classify_secret(value)
         assert hit is not None and hit.name == name
@@ -123,10 +180,12 @@ class TestTypedClassification:
     def test_severities_are_this_projects_scale(self):
         """
         Purpose:
-            Pin that every pattern's severity is one this project's scale recognises.
+            Pin that every pattern's severity is one this project's scale
+            recognises.
 
         Implementation notes:
-            A severity outside the scale would normalise to a default downstream, silently re-grading that pattern's findings.
+            A severity outside the scale would normalise to a default
+            downstream, silently re-grading that pattern's findings.
         """
         allowed = {"Critical", "High", "Medium", "Low", "Informational"}
         assert {p.severity for p in SECRET_PATTERNS} <= allowed
@@ -137,6 +196,7 @@ class TestFindSecrets:
     Purpose:
         Extracting credential matches from text.
     """
+
     def test_reports_name_severity_and_line(self):
         """
         Purpose:
@@ -154,7 +214,9 @@ class TestFindSecrets:
             Pin that a matched value is bounded.
 
         Implementation notes:
-            An unbounded value would put a full credential into the finding and then into the report, which is the opposite of what the report should carry.
+            An unbounded value would put a full credential into the finding and
+            then into the report, which is the opposite of what the report
+            should carry.
         """
         text = 'Bearer ' + "a" * 500
         assert all(len(f["value"]) <= 103 for f in find_secrets(text))
@@ -165,24 +227,47 @@ class TestFindSecrets:
             Pin that the same credential appearing twice is reported once.
 
         Implementation notes:
-            Decompiled output repeats a constant many times, and one finding per occurrence would bury everything else.
+            Decompiled output repeats a constant many times, and one finding
+            per occurrence would bury everything else.
         """
         text = "AKIAIOSFODNN7EXAMPLE AKIAIOSFODNN7EXAMPLE"
-        assert len([f for f in find_secrets(text) if f["name"] == "AWS Access Key ID"]) == 1
+        assert (
+            len(
+                [
+                    f
+                    for f in find_secrets(text)
+                    if f["name"] == "AWS Access Key ID"
+                ]
+            )
+            == 1
+        )
 
     def test_password_label_in_code_is_not_a_password(self):
         """
         Purpose:
-            Pin that a label ending in "password: " followed by code is not read as a hardcoded password, while a real assignment still is.
+            Pin that a label ending in "password: " followed by code is not
+            read as a hardcoded password, while a real assignment still is.
 
         Implementation notes:
-            androidx's accessibility toString appends "; password: " and then a call; the old value class ran from the closing quote across the code to the next line's quote, and an obfuscated build put the library outside every path filter, so a real scan reported it as a High hardcoded password.
+            androidx's accessibility toString appends "; password: " and then a
+            call; the old value class ran from the closing quote across the
+            code to the next line's quote, and an obfuscated build put the
+            library outside every path filter, so a real scan reported it as a
+            High hardcoded password.
         """
-        code = ('        sb.append("; password: ");\n'
-                "        sb.append(accessibilityNodeInfo.isPassword());\n"
-                '        sb.append("; scrollable: " + accessibilityNodeInfo.isScrollable());\n')
-        assert not [h for h in find_secrets(code) if h["name"] == "Hardcoded Password"]
-        assert [h["name"] for h in find_secrets('String password = "Winter2026!x";')] == ["Hardcoded Password"]
+        code = (
+            '        sb.append("; password: ");\n       '
+            ' sb.append(accessibilityNodeInfo.isPassword());\n       '
+            ' sb.append("; scrollable: " +'
+            ' accessibilityNodeInfo.isScrollable());\n'
+        )
+        assert not [
+            h for h in find_secrets(code) if h["name"] == "Hardcoded Password"
+        ]
+        assert [
+            h["name"]
+            for h in find_secrets('String password = "Winter2026!x";')
+        ] == ["Hardcoded Password"]
 
     def test_empty_input(self):
         """
@@ -197,20 +282,37 @@ class TestFindEndpoints:
     Purpose:
         Extracting endpoints and the properties that make one interesting.
     """
+
     def test_flags_cleartext_and_sensitive_path(self):
         """
         Purpose:
-            Pin that an unencrypted endpoint on an authentication path is flagged on both counts, and a static asset over TLS on neither.
+            Pin that an unencrypted endpoint on an authentication path is
+            flagged on both counts, and a static asset over TLS on neither.
 
         Implementation notes:
-            Both properties are asserted together because either alone is weak: cleartext to a static asset is uninteresting, and an authentication path over TLS is normal.
+            Both properties are asserted together because either alone is weak:
+            cleartext to a static asset is uninteresting, and an authentication
+            path over TLS is normal.
         """
-        found = {e["url"]: e for e in find_endpoints(
-            'a="http://api.example.com/api/v1/login" b="https://cdn.example.com/logo.png"')}
-        assert found["http://api.example.com/api/v1/login"]["cleartext"] is True
-        assert found["http://api.example.com/api/v1/login"]["sensitive_path"] is True
+        found = {
+            e["url"]: e
+            for e in find_endpoints(
+                'a="http://api.example.com/api/v1/login"'
+                ' b="https://cdn.example.com/logo.png"'
+            )
+        }
+        assert (
+            found["http://api.example.com/api/v1/login"]["cleartext"] is True
+        )
+        assert (
+            found["http://api.example.com/api/v1/login"]["sensitive_path"]
+            is True
+        )
         assert found["https://cdn.example.com/logo.png"]["cleartext"] is False
-        assert found["https://cdn.example.com/logo.png"]["sensitive_path"] is False
+        assert (
+            found["https://cdn.example.com/logo.png"]["sensitive_path"]
+            is False
+        )
 
     def test_empty_input(self):
         """
@@ -225,15 +327,21 @@ class TestNodeStringCollection:
     Purpose:
         Selecting the string literals worth putting on a graph node.
     """
+
     def test_keeps_only_secret_looking_literals_and_caps(self):
         """
         Purpose:
-            Pin that a credential-shaped literal is kept and an ordinary label is dropped.
+            Pin that a credential-shaped literal is kept and an ordinary label
+            is dropped.
 
         Implementation notes:
-            The node summary is prompt context, so an unfiltered list of every literal in a class would be enormous and tell the agent nothing.
+            The node summary is prompt context, so an unfiltered list of every
+            literal in a class would be enormous and tell the agent nothing.
         """
-        content = 'String a = "plain label";\nString b = "https://api.example.com/token";\n'
+        content = (
+            'String a = "plain label";\nString b ='
+            ' "https://api.example.com/token";\n'
+        )
         strings = collect_node_strings(content)
         assert "https://api.example.com/token" in strings
         assert "plain label" not in strings
@@ -243,7 +351,9 @@ class TestNodeStringCollection:
         Purpose:
             Pin that the collected strings honour the requested cap.
         """
-        content = "\n".join(f'x = "https://h{i}.example.com/token"' for i in range(20))
+        content = "\n".join(
+            f'x = "https://h{i}.example.com/token"' for i in range(20)
+        )
         assert len(collect_node_strings(content, limit=3)) == 3
 
 
@@ -253,15 +363,21 @@ class TestGraphsShareThePatterns:
         That the four graph builders share one pattern table.
 
     Implementation notes:
-        Each builder used to carry a verbatim copy, so what counted as a secret drifted between frameworks and a pattern fixed in one stayed broken in the others.
+        Each builder used to carry a verbatim copy, so what counted as a secret
+        drifted between frameworks and a pattern fixed in one stayed broken in
+        the others.
     """
+
     def test_all_four_graphs_import_the_shared_objects(self):
         """
         Purpose:
-            Pin that every graph builder references the shared objects themselves, not a copy.
+            Pin that every graph builder references the shared objects
+            themselves, not a copy.
 
         Implementation notes:
-            Identity is asserted rather than equality, because an equal-but-separate copy is exactly the drift this is guarding against.
+            Identity is asserted rather than equality, because an
+            equal-but-separate copy is exactly the drift this is guarding
+            against.
         """
         from lu77U_MobileSec.analyzers.agent import code_graph
         from lu77U_MobileSec.analyzers.cordova import graph as cordova_graph

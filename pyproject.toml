@@ -5,7 +5,10 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "lu77U-MobileSec"
 version = "0.1.5"
-description = "Android APK security analysis in a local web dashboard: decompilers, deterministic scanners and AI agents, graded findings with exploit chains, and optional verification on a device"
+description = """\
+Android APK security analysis in a local web dashboard: decompilers, \
+deterministic scanners and AI agents, graded findings with exploit chains, \
+and optional verification on a device"""
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
@@ -17,9 +20,21 @@ maintainers = [
     {name = "Sam MG Harish", email = "sammgharish@gmail.com"},
 ]
 keywords = [
-    "android", "apk", "mobile-security", "application-security", "static-analysis",
-    "dynamic-analysis", "sast", "vulnerability-scanner", "penetration-testing", "llm",
-    "ai-agents", "frida", "flutter", "react-native", "owasp-masvs",
+    "android",
+    "apk",
+    "mobile-security",
+    "application-security",
+    "static-analysis",
+    "dynamic-analysis",
+    "sast",
+    "vulnerability-scanner",
+    "penetration-testing",
+    "llm",
+    "ai-agents",
+    "frida",
+    "flutter",
+    "react-native",
+    "owasp-masvs",
 ]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -55,8 +70,8 @@ dependencies = [
     "uvicorn[standard]>=0.29.0",
     "python-multipart>=0.0.9",
     "websockets>=12.0",
-    "frida==16.7.19",
-    "frida-tools>=13,<14",
+    "frida==17.26.4",
+    "frida-tools==14.13.2",
     "uiautomator2>=3.0.0",
     "defusedxml>=0.7.1",
     "Pygments>=2.17.0",
@@ -67,8 +82,44 @@ dependencies = [
 claude = ["anthropic>=0.40.0"]
 semgrep = ["semgrep>=1.100.0"]
 mitmproxy = ["mitmproxy>=10.0.0"]
-dev = ["pytest>=8.0"]
-all = ["anthropic>=0.40.0", "pytest>=8.0", "semgrep>=1.100.0", "mitmproxy>=10.0.0"]
+dev = [
+    "pytest>=8.0",
+    "flake8==7.5.0",
+    "coverage==7.18.0",
+    "pymarkdownlnt==0.9.41",
+    "shellcheck-py==0.11.0.1",
+    "yamllint==1.38.0",
+    "actionlint-py==1.7.12.25",
+    "zizmor==1.33.1",
+    "djlint==1.54.3",
+    "oxlint==1.96.0",
+    "doc8==2.0.0",
+]
+all = [
+    "anthropic>=0.40.0",
+    "pytest>=8.0",
+    "flake8==7.5.0",
+    "coverage==7.18.0",
+    "pymarkdownlnt==0.9.41",
+    "shellcheck-py==0.11.0.1",
+    "yamllint==1.38.0",
+    "actionlint-py==1.7.12.25",
+    "zizmor==1.33.1",
+    "djlint==1.54.3",
+    "oxlint==1.96.0",
+    "doc8==2.0.0",
+    "semgrep>=1.100.0",
+    "mitmproxy>=10.0.0",
+]
+
+[tool.pymarkdown]
+plugins.md013.line_length = 79
+plugins.md013.code_block_line_length = 79
+plugins.md013.heading_line_length = 79
+plugins.md013.tables = false
+plugins.md033.allowed_elements = "!--,![CDATA[,!DOCTYPE,p,img"
+extensions.markdown-tables.enabled = true
+extensions.linter-pragmas.enabled = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -93,5 +144,10 @@ where = ["."]
 include = ["lu77U_MobileSec*"]
 
 [tool.setuptools.package-data]
-"lu77U_MobileSec" = ["skills/*.md", "rules/semgrep/*/*.yml", "rules/semgrep/*/*.yaml", "decompiler/ghidra_scripts/*.java"]
+"lu77U_MobileSec" = [
+    "skills/*.md",
+    "rules/semgrep/*/*.yml",
+    "rules/semgrep/*/*.yaml",
+    "decompiler/ghidra_scripts/*.java",
+]
 "lu77U_MobileSec.web" = ["static/**/*", "static/*"]

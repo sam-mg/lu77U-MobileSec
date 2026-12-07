@@ -45,15 +45,31 @@ export default {
       fontFamily: {
         // Menlo everywhere - the app is a single monospaced voice. Both the
         // default (sans) and explicit `font-mono` resolve to it.
-        sans: ["Menlo", "ui-monospace", "SFMono-Regular", "Monaco", "monospace"],
-        mono: ["Menlo", "ui-monospace", "SFMono-Regular", "Monaco", "monospace"],
+        sans: [
+          "Menlo",
+          "ui-monospace",
+          "SFMono-Regular",
+          "Monaco",
+          "monospace",
+        ],
+        mono: [
+          "Menlo",
+          "ui-monospace",
+          "SFMono-Regular",
+          "Monaco",
+          "monospace",
+        ],
       },
       keyframes: {
-        "fade-in": { from: { opacity: "0", transform: "translateY(3px)" }, to: { opacity: "1", transform: "none" } },
-        shimmer: { "100%": { transform: "translateX(100%)" } },
+        "fade-in": {
+          from: { opacity: "0", transform: "translateY(3px)" },
+          to: { opacity: "1", transform: "none" },
+        },
+        "shimmer": { "100%": { transform: "translateX(100%)" } },
       },
       animation: {
-        // Short, non-vestibular entrance - dropped entirely under reduced motion.
+        // Short, non-vestibular entrance - dropped entirely under reduced
+        // motion.
         "fade-in": "fade-in 0.22s cubic-bezier(0.2, 0, 0, 1)",
       },
     },

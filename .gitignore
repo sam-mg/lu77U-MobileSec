@@ -39,6 +39,10 @@ uv.lock
 graphify-out/
 brag-output/
 
+# Captured network traffic, written here by the mitmproxy MCP addon. It holds
+# whatever the device sent, credentials included, so it never belongs in git.
+mitm_mcp_traffic.db
+
 # Editor and OS noise
 .vscode/
 .idea/

@@ -3,19 +3,31 @@
 Module: lu77U_MobileSec.dynamic_analysis.dynamic_analyzer
 
 Purpose:
-    Orchestrate a full on-device session: check the device, set up instrumentation and interception, drive the app, and collect what was observed.
+    Orchestrate a full on-device session: check the device, set up
+    instrumentation and interception, drive the app, and collect what was
+    observed.
 
 Responsibilities:
-    Sequence the environment checks, run the interaction loop, derive runtime findings, and tear down what it started.
+    Sequence the environment checks, run the interaction loop, derive runtime
+    findings, and tear down what it started.
 
 Dependencies:
-    The device, Frida and proxy managers, the UI automator, the visual checker and the detector.
+    The device, Frida and proxy managers, the UI automator, the visual checker
+    and the detector.
 
 Implementation notes:
-    Environment checks are recorded rather than required. A device without root cannot run Frida, and a pinned app defeats interception, but neither makes the rest of the session worthless -- so each check's outcome is stored and the session continues. Progress is reported at every stage because a dynamic run is slow and largely invisible, and a user watching a dashboard needs to see which stage is taking the time.
+    Environment checks are recorded rather than required. A device without root
+    cannot run Frida, and a pinned app defeats interception, but neither makes
+    the rest of the session worthless -- so each check's outcome is stored and
+    the session continues. Progress is reported at every stage because a
+    dynamic run is slow and largely invisible, and a user watching a dashboard
+    needs to see which stage is taking the time.
 
 Security considerations:
-    A run installs an interception CA, starts a root instrumentation server and drives an untrusted app. The Frida server is stopped in a finally block so it does not outlive the scan; the proxy CA and device proxy setting are the responsibility of the proxy manager's teardown.
+    A run installs an interception CA, starts a root instrumentation server and
+    drives an untrusted app. The Frida server is stopped in a finally block so
+    it does not outlive the scan; the proxy CA and device proxy setting are the
+    responsibility of the proxy manager's teardown.
 """
 
 import shutil
@@ -33,6 +45,7 @@ from .mitmproxy_manager import MitmproxyManager
 from .ui_automator import UIAutomator
 from .visual_checker import run_google_visual_check
 
+
 class DynamicAnalyzer:
     """
     Purpose:
@@ -44,14 +57,17 @@ class DynamicAnalyzer:
         frida: Instrumentation control.
         mitmproxy: Interception control.
         is_cancelled: Polled between stages.
-        pause_for_login: Called when the interaction loop reaches a login screen.
+        pause_for_login: Called when the interaction loop reaches a login
+            screen.
 
     Invariants:
-        Every stage's outcome is recorded, whether it succeeded or not, so the report can state what was and was not verified.
+        Every stage's outcome is recorded, whether it succeeded or not, so the
+        report can state what was and was not verified.
 
     Thread-safety:
         Not safe to share; it owns a device for the duration of a session.
     """
+
     def __init__(
         self,
         verbose: bool = False,
@@ -68,16 +84,22 @@ class DynamicAnalyzer:
         Parameters:
             verbose: Enables tracing.
             progress: Reports stage progress to the dashboard.
-            pause_for_login: Called when a login screen is reached, so the operator can sign in.
+            pause_for_login: Called when a login screen is reached, so the
+                operator can sign in.
             is_cancelled: Polled between stages.
             adb: Device manager; constructed if not supplied.
             frida: Instrumentation manager; constructed if not supplied.
 
         Implementation notes:
-            The managers are injectable so that a caller which already set up Frida for an earlier phase can pass it in rather than repeating the deployment. Every callback defaults to a no-op, so the analyzer runs headless without a caller having to supply stubs.
+            The managers are injectable so that a caller which already set up
+            Frida for an earlier phase can pass it in rather than repeating the
+            deployment. Every callback defaults to a no-op, so the analyzer
+            runs headless without a caller having to supply stubs.
         """
         self.verbose = verbose
-        self._progress = progress or (lambda *_unused_args, **_unused_kwargs: None)
+        self._progress = progress or (
+            lambda *_unused_args, **_unused_kwargs: None
+        )
         self.pause_for_login = pause_for_login
         self.is_cancelled = is_cancelled or (lambda: False)
         self.adb = adb or ADBManager(verbose=verbose)
@@ -99,14 +121,21 @@ class DynamicAnalyzer:
             Invokes the caller's progress callback.
 
         Implementation notes:
-            Callback failures are logged and otherwise ignored, except for cancellation. A disconnected dashboard client must not abort a dynamic run, but a cancellation raised through the callback is the user stopping the scan and has to propagate. contextlib.suppress cannot replace the handler because ScanCancelled subclasses Exception and must be re-raised first.
+            Callback failures are logged and otherwise ignored, except for
+            cancellation. A disconnected dashboard client must not abort a
+            dynamic run, but a cancellation raised through the callback is the
+            user stopping the scan and has to propagate. contextlib.suppress
+            cannot replace the handler because ScanCancelled subclasses
+            Exception and must be re-raised first.
         """
         try:
             self._progress(phase=phase, percent=percent, message=message)
         except ScanCancelled:
             raise
         except Exception as exc:
-            verbose_print(f"Progress update could not be delivered: {exc}", self.verbose)
+            verbose_print(
+                f"Progress update could not be delivered: {exc}", self.verbose
+            )
 
     def _raise_if_cancelled(self) -> None:
         """
@@ -117,16 +146,25 @@ class DynamicAnalyzer:
             ScanCancelled: When cancellation has been requested.
 
         Implementation notes:
-            Called between stages rather than inside them, so a stop takes effect within one stage instead of mid-operation on the device -- which matters because several stages leave the device modified until their teardown runs.
+            Called between stages rather than inside them, so a stop takes
+            effect within one stage instead of mid-operation on the device --
+            which matters because several stages leave the device modified
+            until their teardown runs.
         """
         if self.is_cancelled():
-            verbose_print("Cancellation requested; stopping dynamic analysis", self.verbose)
+            verbose_print(
+                "Cancellation requested; stopping dynamic analysis",
+                self.verbose,
+            )
             raise ScanCancelled()
 
-    def _safe_check(self, label: str, fn: Callable[[], "tuple[bool, str]"]) -> Dict[str, Any]:
+    def _safe_check(
+        self, label: str, fn: Callable[[], "tuple[bool, str]"]
+    ) -> Dict[str, Any]:
         """
         Purpose:
-            Run one environment check and record its outcome without letting a failure end the session.
+            Run one environment check and record its outcome without letting a
+            failure end the session.
 
         Parameters:
             label: Name of the check, used in the failure message.
@@ -136,7 +174,10 @@ class DynamicAnalyzer:
             The outcome as a recordable dict.
 
         Implementation notes:
-            Cancellation is re-raised; everything else becomes a failed check with the error as its message. That is the whole point of the wrapper: an environment check failing is information about the device, not a reason to abandon the session.
+            Cancellation is re-raised; everything else becomes a failed check
+            with the error as its message. That is the whole point of the
+            wrapper: an environment check failing is information about the
+            device, not a reason to abandon the session.
         """
         try:
             ok, message = fn()
@@ -147,37 +188,69 @@ class DynamicAnalyzer:
             verbose_print(f"{label} check errored: {exc}", self.verbose)
             return {"ok": False, "message": f"{label} check failed: {exc}"}
 
-    def run(self, device_id: str, app_package: str, ui_steps: int = 20,
-            skip_app_info: bool = False,
-            frida_env: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    def run(
+        self,
+        device_id: str,
+        app_package: str,
+        ui_steps: int = 20,
+        skip_app_info: bool = False,
+        frida_env: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
         """
         Purpose:
-            Run a complete dynamic analysis session against one app on one device.
+            Run a complete dynamic analysis session against one app on one
+            device.
 
         Parameters:
             device_id: Device serial.
             app_package: Package under test.
             ui_steps: Ceiling on interaction loop iterations.
             skip_app_info: Skip pulling and inspecting the installed APK.
-            frida_env: An earlier phase's Frida result, reused instead of setting up again.
+            frida_env: An earlier phase's Frida result, reused instead of
+                setting up again.
 
         Returns:
-            The session results: device details, environment check outcomes, actions taken and runtime findings.
+            The session results: device details, environment check outcomes,
+            actions taken and runtime findings.
 
         Raises:
             ScanCancelled: When the user stopped the scan.
 
         Side effects:
-            Installs an interception CA, starts a root instrumentation server, reconfigures the device proxy, and drives the app.
+            Installs an interception CA, starts a root instrumentation server,
+            reconfigures the device proxy, and drives the app.
 
         Implementation notes:
-            Stages run in dependency order: device and root first, because root determines what is possible; then instrumentation, interception and the visual check; then interaction, which is what actually exercises the app. A Frida result from the verification phase is reused when it succeeded, since redeploying the server would cost a minute and change nothing. A failed automation connection skips the interaction loop rather than failing the session -- the app still launched, and the environment checks still have value. The Frida server is stopped in a finally block, so a cancelled or failed session does not leave a root process running on the device. Successful HTTPS interception is reported as an environment check, not as a finding about the app: the check proves the proxy and CA work by opening a probe URL in the device's browser, and the proxy is stopped before the app is exercised, so nothing it captured came from the app. It used to be turned into "Interceptable HTTPS Traffic (No Certificate Pinning)" on every app it ran against, including Ghera apps that make no network connection at all; runtime_findings stays in the result, empty, for the analysis service that merges it.
+            Stages run in dependency order: device and root first, because root
+            determines what is possible; then instrumentation, interception and
+            the visual check; then interaction, which is what actually
+            exercises the app. A Frida result from the verification phase is
+            reused when it succeeded, since redeploying the server would cost a
+            minute and change nothing. A failed automation connection skips the
+            interaction loop rather than failing the session -- the app still
+            launched, and the environment checks still have value. The Frida
+            server is stopped in a finally block, so a cancelled or failed
+            session does not leave a root process running on the device.
+            Successful HTTPS interception is reported as an environment check,
+            not as a finding about the app: the check proves the proxy and CA
+            work by opening a probe URL in the device's browser, and the proxy
+            is stopped before the app is exercised, so nothing it captured came
+            from the app. It used to be turned into "Interceptable HTTPS
+            Traffic (No Certificate Pinning)" on every app it ran against,
+            including Ghera apps that make no network connection at all;
+            runtime_findings stays in the result, empty, for the analysis
+            service that merges it.
 
         Security considerations:
-            This is the method that leaves a device modified. The instrumentation server is always stopped here; the interception CA and the proxy setting are torn down by the proxy manager, and a session killed outside this method can leave both in place.
+            This is the method that leaves a device modified. The
+            instrumentation server is always stopped here; the interception CA
+            and the proxy setting are torn down by the proxy manager, and a
+            session killed outside this method can leave both in place.
         """
         verbose_print(
-            f"Dynamic analysis: device={device_id} app={app_package}", self.verbose)
+            f"Dynamic analysis: device={device_id} app={app_package}",
+            self.verbose,
+        )
 
         self.progress("device_check", 10, "Checking device and root access")
         device_info = self._device_info(device_id)
@@ -198,24 +271,46 @@ class DynamicAnalyzer:
             if frida_env and frida_env.get("ok"):
                 env_checks["frida"] = frida_env
                 verbose_print(
-                    f"Frida: reusing verification phase's result ({frida_env})",
-                    self.verbose)
+                    "Frida: reusing verification phase's result"
+                    f" ({frida_env})",
+                    self.verbose,
+                )
             else:
                 env_checks["frida"] = self._safe_check(
-                    "Frida", lambda: self.frida.setup_and_verify(self.adb, device_id, has_root))
+                    "Frida",
+                    lambda: self.frida.setup_and_verify(
+                        self.adb, device_id, has_root
+                    ),
+                )
             verbose_print(f"Frida: {env_checks['frida']}", self.verbose)
             self._raise_if_cancelled()
 
             self.progress("http_check", 45, "Verifying HTTPS interception")
             env_checks["https_intercept"] = self._safe_check(
-                "HTTPS intercept", lambda: self.mitmproxy.run_https_check(self.adb, device_id))
-            verbose_print(f"HTTPS intercept: {env_checks['https_intercept']}", self.verbose)
+                "HTTPS intercept",
+                lambda: self.mitmproxy.run_https_check(self.adb, device_id),
+            )
+            verbose_print(
+                f"HTTPS intercept: {env_checks['https_intercept']}",
+                self.verbose,
+            )
             self._raise_if_cancelled()
 
-            self.progress("visual_check", 50, "Verifying AI provider can see the device screen")
+            self.progress(
+                "visual_check",
+                50,
+                "Verifying AI provider can see the device screen",
+            )
             env_checks["ai_visual_check"] = self._safe_check(
-                "AI visual", lambda: run_google_visual_check(self.adb, device_id, self.verbose))
-            verbose_print(f"AI visual check: {env_checks['ai_visual_check']}", self.verbose)
+                "AI visual",
+                lambda: run_google_visual_check(
+                    self.adb, device_id, self.verbose
+                ),
+            )
+            verbose_print(
+                f"AI visual check: {env_checks['ai_visual_check']}",
+                self.verbose,
+            )
             self._raise_if_cancelled()
 
             self.progress("ui_interact", 60, "Launching app and exploring UI")
@@ -225,16 +320,23 @@ class DynamicAnalyzer:
             if ui.connect():
                 try:
                     actions = ui.run_analysis_loop(
-                        app_package, pause_for_login=self.pause_for_login,
-                        is_cancelled=self.is_cancelled, max_iterations=ui_steps)
+                        app_package,
+                        pause_for_login=self.pause_for_login,
+                        is_cancelled=self.is_cancelled,
+                        max_iterations=ui_steps,
+                    )
                 finally:
                     ui.close()
             else:
                 verbose_print(
-                    "uiautomator2 connect failed - skipping UI interaction loop",
-                    self.verbose)
+                    "uiautomator2 connect failed - skipping UI interaction"
+                    " loop",
+                    self.verbose,
+                )
 
-            self.progress("runtime_analysis", 85, "Collecting runtime findings")
+            self.progress(
+                "runtime_analysis", 85, "Collecting runtime findings"
+            )
 
             return {
                 "device": device_info,
@@ -250,12 +352,17 @@ class DynamicAnalyzer:
             try:
                 self.frida.stop_server(self.adb, device_id)
             except Exception as exc:
-                verbose_print(f"Error stopping frida-server: {exc}", self.verbose)
+                verbose_print(
+                    f"Error stopping frida-server: {exc}", self.verbose
+                )
 
-    def _detect_app_info(self, device_id: str, app_package: str) -> Optional[DetectionResult]:
+    def _detect_app_info(
+        self, device_id: str, app_package: str
+    ) -> Optional[DetectionResult]:
         """
         Purpose:
-            Pull the installed APK and run detection over it, so the report can describe the app it actually tested.
+            Pull the installed APK and run detection over it, so the report can
+            describe the app it actually tested.
 
         Parameters:
             device_id: Device serial.
@@ -265,20 +372,33 @@ class DynamicAnalyzer:
             The detection result, or None when the APK could not be retrieved.
 
         Side effects:
-            Writes the APK to a temporary directory, which is removed afterwards.
+            Writes the APK to a temporary directory, which is removed
+            afterwards.
 
         Implementation notes:
-            The APK is pulled from the device rather than taken from the operator, because a dynamic run can target an app that was already installed and for which no local copy exists. The temporary directory is removed in a finally block, so a large APK is not left behind after a failure. Failure returns None rather than raising, and the caller falls back to a placeholder -- a dynamic session is still useful without framework detection.
+            The APK is pulled from the device rather than taken from the
+            operator, because a dynamic run can target an app that was already
+            installed and for which no local copy exists. The temporary
+            directory is removed in a finally block, so a large APK is not left
+            behind after a failure. Failure returns None rather than raising,
+            and the caller falls back to a placeholder -- a dynamic session is
+            still useful without framework detection.
         """
         tmp_dir = tempfile.mkdtemp(prefix="lu77u_dyn_")
         local_apk = str(Path(tmp_dir) / f"{app_package}.apk")
         try:
-            if not self.adb.pull_installed_apk(device_id, app_package, local_apk):
+            if not self.adb.pull_installed_apk(
+                device_id, app_package, local_apk
+            ):
                 verbose_print(
-                    f"Could not pull APK for {app_package}; framework/app-info "
-                    "will fall back to a placeholder", self.verbose)
+                    f"Could not pull APK for {app_package}; framework/app-info"
+                    " will fall back to a placeholder",
+                    self.verbose,
+                )
                 return None
-            return MobileSecurityDetector(verbose=self.verbose).detect(local_apk)
+            return MobileSecurityDetector(verbose=self.verbose).detect(
+                local_apk
+            )
         except Exception as exc:
             verbose_print(f"App-info detection failed: {exc}", self.verbose)
             return None
@@ -297,10 +417,16 @@ class DynamicAnalyzer:
             The device entry, or a placeholder built from the serial.
 
         Implementation notes:
-            The placeholder keeps the result shape stable when a device disconnects between selection and reporting, so the report renders rather than failing on a missing key.
+            The placeholder keeps the result shape stable when a device
+            disconnects between selection and reporting, so the report renders
+            rather than failing on a missing key.
         """
         for dev in self.adb.list_devices():
             if dev["serial"] == device_id:
                 return dev
-        return {"serial": device_id, "model": device_id,
-                "android_version": "?", "is_emulator": False}
+        return {
+            "serial": device_id,
+            "model": device_id,
+            "android_version": "?",
+            "is_emulator": False,
+        }

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 #
-# Refuses a commit whose message breaks the format in CONTRIBUTING.md: a one-line subject, then optionally one blank line and one "- " item per line, never wrapped. Enable it with:  ./scripts/install_hooks.sh
+# Refuses a commit whose message breaks the format in CONTRIBUTING.md: a
+# one-line subject, then optionally one blank line and one "- " item per line,
+# never wrapped. Enable it with:  ./scripts/install_hooks.sh
 
 set -uo pipefail
 

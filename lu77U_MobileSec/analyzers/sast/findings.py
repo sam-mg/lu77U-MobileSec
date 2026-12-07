@@ -3,16 +3,21 @@
 Module: lu77U_MobileSec.analyzers.sast.findings
 
 Purpose:
-    Define the finding type the rule engine produces, and convert it into the dict shape the rest of the pipeline consumes.
+    Define the finding type the rule engine produces, and convert it into the
+    dict shape the rest of the pipeline consumes.
 
 Responsibilities:
-    Normalise severities, supply a default CVSS vector per severity, and translate between the two representations.
+    Normalise severities, supply a default CVSS vector per severity, and
+    translate between the two representations.
 
 Dependencies:
     dataclasses only.
 
 Implementation notes:
-    The rule engine uses a typed finding internally, because its extractors benefit from fixed fields and a normalising constructor. Everything downstream takes dicts, since findings from the AI arrive that way and one shape has to serve both.
+    The rule engine uses a typed finding internally, because its extractors
+    benefit from fixed fields and a normalising constructor. Everything
+    downstream takes dicts, since findings from the AI arrive that way and one
+    shape has to serve both.
 """
 
 from dataclasses import dataclass, field
@@ -48,7 +53,9 @@ def normalize_severity(value: Optional[str]) -> str:
         A canonical severity.
 
     Implementation notes:
-        An unrecognised value becomes Medium rather than the lowest level, so a rule with a typo in its severity does not quietly report a serious issue as negligible.
+        An unrecognised value becomes Medium rather than the lowest level, so a
+        rule with a typo in its severity does not quietly report a serious
+        issue as negligible.
     """
     return _SEVERITY_ALIASES.get(str(value or "").strip().lower(), "Medium")
 
@@ -74,7 +81,11 @@ def default_cvss_vector(severity: str) -> str:
         A representative vector for that severity.
 
     Implementation notes:
-        Rule findings need a vector because severity downstream is computed from one, and a finding without it would be re-derived from its severity word anyway. The vector is representative rather than measured -- it describes a typical finding at that severity, not this specific one. A rule that can be precise should state its own.
+        Rule findings need a vector because severity downstream is computed
+        from one, and a finding without it would be re-derived from its
+        severity word anyway. The vector is representative rather than measured
+        -- it describes a typical finding at that severity, not this specific
+        one. A rule that can be precise should state its own.
     """
     return _DEFAULT_VECTOR_BY_SEVERITY[normalize_severity(severity)]
 
@@ -94,11 +105,13 @@ class SastFinding:
         line: Line number, zero when not line-specific.
 
     Invariants:
-        The severity is always canonical, because the constructor normalises it.
+        The severity is always canonical, because the constructor normalises
+        it.
 
     Thread-safety:
         A plain data holder.
     """
+
     title: str
     severity: str
     description: str
@@ -125,7 +138,10 @@ class SastFinding:
             Rewrites the severity field.
 
         Implementation notes:
-            Normalising here rather than at each construction site means every extractor can write the severity in whatever form reads naturally in its rule table, and no consumer has to defend against a variant spelling.
+            Normalising here rather than at each construction site means every
+            extractor can write the severity in whatever form reads naturally
+            in its rule table, and no consumer has to defend against a variant
+            spelling.
         """
         self.severity = normalize_severity(self.severity)
 
@@ -142,7 +158,15 @@ def to_scan_finding(finding: SastFinding) -> Dict[str, Any]:
         The finding as a dict.
 
     Implementation notes:
-        The title is written into both the title and the type field, because the two engines populate them differently and downstream code reads whichever it finds. A CWE or OWASP category the rule left out is taken from its class in the catalogue, as an agent finding's is, so two findings of one class do not show different labels; a permissions note and a command-execution hit were published with no OWASP category at all. A default CVSS vector is attached when the rule did not supply one, so every finding reaching validation can have its severity derived the same way.
+        The title is written into both the title and the type field, because
+        the two engines populate them differently and downstream code reads
+        whichever it finds. A CWE or OWASP category the rule left out is taken
+        from its class in the catalogue, as an agent finding's is, so two
+        findings of one class do not show different labels; a permissions note
+        and a command-execution hit were published with no OWASP category at
+        all. A default CVSS vector is attached when the rule did not supply
+        one, so every finding reaching validation can have its severity derived
+        the same way.
     """
     out: Dict[str, Any] = {
         "title": finding.title,
@@ -157,7 +181,13 @@ def to_scan_finding(finding: SastFinding) -> Dict[str, Any]:
         "detector": finding.detector,
         "confidence": finding.confidence,
     }
-    for key in ("vuln_class", "recommendation", "impact", "cwe", "owasp_mobile"):
+    for key in (
+        "vuln_class",
+        "recommendation",
+        "impact",
+        "cwe",
+        "owasp_mobile",
+    ):
         value = getattr(finding, key)
         if value:
             out[key] = value
@@ -165,7 +195,9 @@ def to_scan_finding(finding: SastFinding) -> Dict[str, Any]:
     for key in ("cwe", "owasp_mobile") if entry is not None else ():
         if getattr(entry, key) and key not in out:
             out[key] = getattr(entry, key)
-    out["cvss_vector"] = finding.cvss_vector or default_cvss_vector(finding.severity)
+    out["cvss_vector"] = finding.cvss_vector or default_cvss_vector(
+        finding.severity
+    )
     if finding.evidence:
         out["code_snippet"] = finding.evidence
     if finding.extra:

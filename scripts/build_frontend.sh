@@ -12,7 +12,8 @@ fi
 
 cd "$frontend_dir"
 
-version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$repo_root/pyproject.toml" | head -1)"
+version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$repo_root/pyproject.toml" \
+    | head -1)"
 if [ -n "$version" ]; then
   npm pkg set "version=$version" >/dev/null
 fi

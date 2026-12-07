@@ -2,8 +2,8 @@
 
 A login flow is a chain of hand-offs: the app sends the user to an identity
 provider, the provider sends something back to the app, and the app trades it
-for tokens. Every hand-off is a place where another app, a web page or a
-proxy can step in. Read the flow end to end before judging any single part.
+for tokens. Every hand-off is a place where another app, a web page or a proxy
+can step in. Read the flow end to end before judging any single part.
 
 ## Find the flow
 
@@ -31,9 +31,9 @@ Search the app's own code, not the libraries it bundles:
    characters) and new for every login.
 3. **Redirect URI.** A custom scheme (`myapp://callback`) can be registered by
    any other app, so a code sent there can be intercepted; PKCE is what makes
-   that harmless. A verified App Link (`https` with `android:autoVerify="true"`)
-   cannot be claimed by another app. Custom scheme without PKCE is the
-   high-impact combination.
+   that harmless. A verified App Link (`https` with
+   `android:autoVerify="true"`) cannot be claimed by another app. Custom scheme
+   without PKCE is the high-impact combination.
 4. **Where the login page runs.** The provider's page belongs in the system
    browser or a Custom Tab. In an embedded WebView the app can read every
    keystroke and cookie, and the user cannot tell the page is real - this is a
@@ -48,9 +48,9 @@ Search the app's own code, not the libraries it bundles:
    Intent: if it accepts them without matching a pending request, any app or
    link can push a session into it.
 7. **Client secret in the app.** `client_secret` in code, resources or a config
-   file is not secret. A native app is a public client; a provider that requires
-   a secret from it is misconfigured. Report where the value is and what the
-   provider says it authorises.
+   file is not secret. A native app is a public client; a provider that
+   requires a secret from it is misconfigured. Report where the value is and
+   what the provider says it authorises.
 8. **Token handling.** Where the access and refresh tokens are stored (see
    `storage_crypto_review`), whether they appear in logs or URLs, and whether
    logout revokes them or only deletes the local copy.
@@ -75,8 +75,7 @@ Search the app's own code, not the libraries it bundles:
 ## Writing it up
 
 Cite the authorization request (where the parameters are set), the redirect
-intent filter, and the callback handler. Say which of the checks above fail
-and what an attacker obtains: a working access token, a session bound to the
-attacker's account, the user's password. A missing control that another
-control covers - a custom scheme with S256 PKCE, say - is a note, not a
-vulnerability.
+intent filter, and the callback handler. Say which of the checks above fail and
+what an attacker obtains: a working access token, a session bound to the
+attacker's account, the user's password. A missing control that another control
+covers - a custom scheme with S256 PKCE, say - is a note, not a vulnerability.

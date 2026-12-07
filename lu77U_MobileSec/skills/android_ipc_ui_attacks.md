@@ -21,11 +21,11 @@ entry to matter.
   implicit base Intent and without `FLAG_IMMUTABLE`, handed to another app
   (notifications, widgets, alarms). The receiver fills in the target and acts
   with the app's identity. A mutable one whose base Intent names its component
-  cannot be redirected: the holder can only fill in fields the base left
-  empty, such as extras, so it matters only when that component acts on them.
-- **Content providers.** SQL built from `selection`, `sortOrder` or URI segments;
-  `openFile` resolving a path from the URI without a canonical-path check;
-  `grantUriPermissions` on an exported provider; a FileProvider with
+  cannot be redirected: the holder can only fill in fields the base left empty,
+  such as extras, so it matters only when that component acts on them.
+- **Content providers.** SQL built from `selection`, `sortOrder` or URI
+  segments; `openFile` resolving a path from the URI without a canonical-path
+  check; `grantUriPermissions` on an exported provider; a FileProvider with
   `root-path`. Test with `content query --uri ... --where "1=1"` and `../`
   segments.
 - **Broadcasts.** Exported receivers acting on extras with no permission;
@@ -33,8 +33,8 @@ entry to matter.
   receive it); `registerReceiver` without `RECEIVER_NOT_EXPORTED` on Android
   14+ targets. A receiver of an ordered broadcast that reads the result
   (`getResultData()`, `getResultExtras()`, `getResultCode()`) trusts whatever
-  an earlier receiver left there, and any app registering the same action at
-  a higher priority runs earlier and rewrites it; one that acts on that result,
+  an earlier receiver left there, and any app registering the same action at a
+  higher priority runs earlier and rewrites it; one that acts on that result,
   or passes it on with `setResultData()`, is injectable. A receiver for a
   system broadcast is spoofable only if it acts on what another app can send:
   protected actions (`BOOT_COMPLETED`, `DEVICE_STORAGE_LOW`, `BATTERY_LOW`,
@@ -52,9 +52,9 @@ entry to matter.
 
 ## Code and data the app loads
 
-- **Dynamic code loading.** `DexClassLoader`/`PathClassLoader` or
-  `System.load` on a file in external storage, a downloaded file, or a path from
-  input, with no signature check.
+- **Dynamic code loading.** `DexClassLoader`/`PathClassLoader` or `System.load`
+  on a file in external storage, a downloaded file, or a path from input, with
+  no signature check.
 - **Zip Slip.** Extracting `ZipEntry.getName()` into a directory without
   checking the canonical path writes `../` entries anywhere the app can write -
   its preferences, databases, or a native library it loads next.

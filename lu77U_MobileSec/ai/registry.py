@@ -3,7 +3,9 @@
 Module: lu77U_MobileSec.ai.registry
 
 Purpose:
-    Static catalogue of the AI providers the tool supports: their display names, how vendors group into API and CLI variants, curated model lists, defaults, and presets for OpenAI-compatible endpoints.
+    Static catalogue of the AI providers the tool supports: their display
+    names, how vendors group into API and CLI variants, curated model lists,
+    defaults, and presets for OpenAI-compatible endpoints.
 
 Responsibilities:
     Declare data only, for the settings UI and the provider factory to read.
@@ -12,10 +14,27 @@ Dependencies:
     None.
 
 Implementation notes:
-    Kept as data with no logic so the settings UI can render the provider chooser without importing any provider module, and therefore without importing any provider SDK. PROVIDER_VENDORS exists because one vendor can be reached two ways -- an API key or a subscription CLI -- and the UI groups them under the vendor while the rest of the tool keeps them as distinct providers. Model lists are curated rather than fetched. A live list needs a credential and a network round trip before the user has configured anything, so these give the settings page something useful to show immediately. They go stale, which is why a user can always type a model name that is not listed. Ollama's cloud is the exception: its catalogue is public, so it is fetched live (see ai.ollama_models) and nothing is curated for it. Its default still has to be named here, because the catalogue does not say which models a plan includes and a free plan is refused most of them; it is a model the free plan serves, after the previous default was retired upstream and every fresh install's first scan failed with HTTP 410.
+    Kept as data with no logic so the settings UI can render the provider
+    chooser without importing any provider module, and therefore without
+    importing any provider SDK. PROVIDER_VENDORS exists because one vendor can
+    be reached two ways -- an API key or a subscription CLI -- and the UI
+    groups them under the vendor while the rest of the tool keeps them as
+    distinct providers. Model lists are curated rather than fetched. A live
+    list needs a credential and a network round trip before the user has
+    configured anything, so these give the settings page something useful to
+    show immediately. They go stale, which is why a user can always type a
+    model name that is not listed. Ollama's cloud is the exception: its
+    catalogue is public, so it is fetched live (see ai.ollama_models) and
+    nothing is curated for it. Its default still has to be named here, because
+    the catalogue does not say which models a plan includes and a free plan is
+    refused most of them; it is a model the free plan serves, after the
+    previous default was retired upstream and every fresh install's first scan
+    failed with HTTP 410.
 
 Security considerations:
-    CUSTOM_PRESETS ship third-party base URLs. Selecting one sends decompiled application source to that operator, so the presets are conveniences the user opts into, never defaults.
+    CUSTOM_PRESETS ship third-party base URLs. Selecting one sends decompiled
+    application source to that operator, so the presets are conveniences the
+    user opts into, never defaults.
 """
 
 PROVIDER_DISPLAY_NAMES = {
@@ -35,7 +54,12 @@ PROVIDER_VENDORS = (
     {"id": "ollama", "label": "Ollama", "api": "ollama"},
     {"id": "claude", "label": "Claude", "api": "claude", "cli": "claude_cli"},
     {"id": "openai", "label": "OpenAI", "api": "openai", "cli": "codex_cli"},
-    {"id": "google", "label": "Google", "api": "gemini", "cli": "antigravity_cli"},
+    {
+        "id": "google",
+        "label": "Google",
+        "api": "gemini",
+        "cli": "antigravity_cli",
+    },
     {"id": "copilot", "label": "GitHub Copilot", "cli": "copilot_cli"},
     {"id": "kimi", "label": "Kimi", "cli": "kimi_cli"},
     {"id": "custom", "label": "Custom", "api": "custom"},

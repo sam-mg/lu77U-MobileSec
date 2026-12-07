@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 #
-# Refuses a push unless the commit messages being pushed, the comment-style checker, the full test suite, the CodeQL scan and a clean-install check all pass. Enable it with:  ./scripts/install_hooks.sh
+# Refuses a push unless the commit messages being pushed, the comment-style
+# checker, every linter, the full test suite with every module run by a test,
+# the CodeQL scan and a clean-install check all pass. Enable it with:
+# ./scripts/install_hooks.sh
 #
-# Bypass is possible with --no-verify; CI runs the same five gates, so a bypassed push still fails there.
+# Bypass is possible with --no-verify; CI runs the same six gates, so a
+# bypassed push still fails there.
 
 set -uo pipefail
 
@@ -29,15 +33,16 @@ fi
 
 failed=0
 
-printf '%s[1/5]%s commit messages\n' "$bold" "$reset"
-if printf '%s\n' "$push_refs" | "$PY" scripts/check_commit_message.py --pre-push; then
+printf '%s[1/6]%s commit messages\n' "$bold" "$reset"
+if printf '%s\n' "$push_refs" \
+        | "$PY" scripts/check_commit_message.py --pre-push; then
     printf '      %sok%s\n' "$green" "$reset"
 else
     printf '      %sfailed%s\n' "$red" "$reset"
     failed=1
 fi
 
-printf '%s[2/5]%s comment style\n' "$bold" "$reset"
+printf '%s[2/6]%s comment style\n' "$bold" "$reset"
 if "$PY" scripts/check_comment_style.py; then
     printf '      %sok%s\n' "$green" "$reset"
 else
@@ -45,15 +50,23 @@ else
     failed=1
 fi
 
-printf '%s[3/5]%s tests\n' "$bold" "$reset"
-if "$PY" -m pytest -q; then
+printf '%s[3/6]%s lint\n' "$bold" "$reset"
+if ./scripts/lint_check.sh; then
     printf '      %sok%s\n' "$green" "$reset"
 else
     printf '      %sfailed%s\n' "$red" "$reset"
     failed=1
 fi
 
-printf '%s[4/5]%s CodeQL\n' "$bold" "$reset"
+printf '%s[4/6]%s tests\n' "$bold" "$reset"
+if ./scripts/run_tests.sh; then
+    printf '      %sok%s\n' "$green" "$reset"
+else
+    printf '      %sfailed%s\n' "$red" "$reset"
+    failed=1
+fi
+
+printf '%s[5/6]%s CodeQL\n' "$bold" "$reset"
 if ./scripts/codeql_scan.sh; then
     printf '      %sok%s\n' "$green" "$reset"
 else
@@ -61,7 +74,7 @@ else
     failed=1
 fi
 
-printf '%s[5/5]%s clean install\n' "$bold" "$reset"
+printf '%s[6/6]%s clean install\n' "$bold" "$reset"
 if ./scripts/verify_install.sh; then
     printf '      %sok%s\n' "$green" "$reset"
 else
@@ -70,8 +83,10 @@ else
 fi
 
 if [ "$failed" -ne 0 ]; then
-    printf '\n%spush refused.%s Fix the failures above, then push again.\n' "$red" "$reset"
-    printf 'Run the same checks locally with: %sscripts/preflight.sh%s\n' "$bold" "$reset"
+    printf '\n%spush refused.%s Fix the failures above, then push again.\n' \
+        "$red" "$reset"
+    printf 'Run the same checks locally with: %sscripts/preflight.sh%s\n' \
+        "$bold" "$reset"
     printf 'See CONTRIBUTING.md for the standard.\n'
     exit 1
 fi

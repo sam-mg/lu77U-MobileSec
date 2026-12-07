@@ -13,12 +13,12 @@ an attacker controls?**
 
 - **Entitlement and role flags.** `isPremium`, `isPro`, `hasSubscription`,
   `isAdmin`, `role == "admin"`, `tier`, `plan`, `trialExpired`. Find where each
-  is set (a login response, local storage, a constant) and where it is read (the
-  screen that shows or hides content). Then check the request that fetches the
-  protected content: if it carries only a static API key or a token the free
-  user also holds, and nothing the server checks against the user's plan, the
-  gate is cosmetic. Flipping the flag - in storage, with a hook, or by patching
-  one comparison - unlocks it.
+  is set (a login response, local storage, a constant) and where it is read
+  (the screen that shows or hides content). Then check the request that fetches
+  the protected content: if it carries only a static API key or a token the
+  free user also holds, and nothing the server checks against the user's plan,
+  the gate is cosmetic. Flipping the flag - in storage, with a hook, or by
+  patching one comparison - unlocks it.
 - **Prices and amounts.** A price, discount or total computed in the app and
   sent to the server as authoritative. The finding is the server accepting it,
   which you cannot see; report the client sending it, and say the server must
@@ -33,10 +33,10 @@ an attacker controls?**
 
 In React Native the gate is usually a ternary in the screen's module
 (`isPremium ? <Content/> : <Paywall/>`) fed from AsyncStorage or the login
-response; in Flutter it is a boolean field or a SharedPreferences read
-compared in the widget's build method; in Java a `SharedPreferences.getBoolean`
-or a field checked in `onCreate`. The overview lists entitlement and role flag
-names where it can find them - start there.
+response; in Flutter it is a boolean field or a SharedPreferences read compared
+in the widget's build method; in Java a `SharedPreferences.getBoolean` or a
+field checked in `onCreate`. The overview lists entitlement and role flag names
+where it can find them - start there.
 
 ## Flows worth reading
 
@@ -63,7 +63,8 @@ names where it can find them - start there.
 - **QR and NFC payloads** that trigger a payment or an action with the
   payload's amount or target and no confirmation.
 - **Biometric re-enrolment.** A key or session that should be invalidated when
-  a new fingerprint is added (`setInvalidatedByBiometricEnrollment`) but is not.
+  a new fingerprint is added (`setInvalidatedByBiometricEnrollment`) but is
+  not.
 
 ## Evidence and severity
 

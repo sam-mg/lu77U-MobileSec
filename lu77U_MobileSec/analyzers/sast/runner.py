@@ -3,16 +3,29 @@
 Module: lu77U_MobileSec.analyzers.sast.runner
 
 Purpose:
-    Run the deterministic analysis over decompiled source: the built-in extractors and, where available, Semgrep.
+    Run the deterministic analysis over decompiled source: the built-in
+    extractors and, where available, Semgrep.
 
 Responsibilities:
-    Select the extractors for the framework, run them, and collect their findings.
+    Select the extractors for the framework, run them, and collect their
+    findings.
 
 Dependencies:
     The extractor modules and the Semgrep runner.
 
 Implementation notes:
-    This pass exists so that a scan produces rule-backed findings independently of any model. Flutter and React Native run the Java rules too, because their analysis roots carry the JADX-decompiled platform layer under platform/, where WebView, TLS and injection issues are written in Java like any app; network-config is left out of Flutter because Dart networking does not honour network_security_config, and dart-tls covers what the Java TLS rules cannot see: a certificate callback installed in Dart. script-rules does the same for the rest of the logic those apps keep outside Java - storage, logging, SQL, keys and endpoints in the recovered JavaScript and Dart. It is what makes cross-engine agreement a meaningful confidence signal, and what keeps a scan useful when the AI phase fails or is unconfigured.
+    This pass exists so that a scan produces rule-backed findings independently
+    of any model. Flutter and React Native run the Java rules too, because
+    their analysis roots carry the JADX-decompiled platform layer under
+    platform/, where WebView, TLS and injection issues are written in Java like
+    any app; network-config is left out of Flutter because Dart networking does
+    not honour network_security_config, and dart-tls covers what the Java TLS
+    rules cannot see: a certificate callback installed in Dart. script-rules
+    does the same for the rest of the logic those apps keep outside Java -
+    storage, logging, SQL, keys and endpoints in the recovered JavaScript and
+    Dart. It is what makes cross-engine agreement a meaningful confidence
+    signal, and what keeps a scan useful when the AI phase fails or is
+    unconfigured.
 """
 
 from pathlib import Path
@@ -63,16 +76,55 @@ _SCANNERS: Dict[str, Callable[..., List[SastFinding]]] = {
 }
 
 _BY_PROFILE: Dict[str, tuple] = {
-    "java_kotlin": ("manifest", "webview", "network-config", "tls", "injection",
-                    "secrets", "sdk-inventory", "signature-derived-key", "crypto-misuse",
-                    "platform-misuse", "oauth", "credential-storage", "hardcoded-check", "screen-capture",
-                    "semgrep"),
-    "flutter": ("manifest", "secrets", "flutter-build", "dart-tls", "webview", "tls", "injection",
-                "crypto-misuse", "platform-misuse", "oauth", "credential-storage", "hardcoded-check",
-                "script-rules", "screen-capture", "sdk-inventory"),
-    "react_native": ("manifest", "secrets", "webview", "tls", "injection", "crypto-misuse",
-                     "platform-misuse", "oauth", "credential-storage", "hardcoded-check", "script-rules",
-                     "screen-capture", "sdk-inventory"),
+    "java_kotlin": (
+        "manifest",
+        "webview",
+        "network-config",
+        "tls",
+        "injection",
+        "secrets",
+        "sdk-inventory",
+        "signature-derived-key",
+        "crypto-misuse",
+        "platform-misuse",
+        "oauth",
+        "credential-storage",
+        "hardcoded-check",
+        "screen-capture",
+        "semgrep",
+    ),
+    "flutter": (
+        "manifest",
+        "secrets",
+        "flutter-build",
+        "dart-tls",
+        "webview",
+        "tls",
+        "injection",
+        "crypto-misuse",
+        "platform-misuse",
+        "oauth",
+        "credential-storage",
+        "hardcoded-check",
+        "script-rules",
+        "screen-capture",
+        "sdk-inventory",
+    ),
+    "react_native": (
+        "manifest",
+        "secrets",
+        "webview",
+        "tls",
+        "injection",
+        "crypto-misuse",
+        "platform-misuse",
+        "oauth",
+        "credential-storage",
+        "hardcoded-check",
+        "script-rules",
+        "screen-capture",
+        "sdk-inventory",
+    ),
     "cordova": ("manifest", "secrets"),
     "xamarin": ("manifest", "secrets"),
 }
@@ -81,10 +133,34 @@ _DEFAULT_SCANNERS = ("manifest", "secrets")
 
 _CROSS_PLATFORM = ("flutter", "react_native")
 _PLATFORM_SOURCES = f"{PLATFORM_DIR}/sources/"
-_PACKAGE_ROOTS = frozenset((
-    "com", "org", "net", "io", "dev", "me", "de", "fr", "uk", "co", "app", "in", "info", "eu",
-    "ru", "cn", "jp", "br", "nl", "us", "ca", "au", "tech", "xyz",
-))
+_PACKAGE_ROOTS = frozenset(
+    (
+        "com",
+        "org",
+        "net",
+        "io",
+        "dev",
+        "me",
+        "de",
+        "fr",
+        "uk",
+        "co",
+        "app",
+        "in",
+        "info",
+        "eu",
+        "ru",
+        "cn",
+        "jp",
+        "br",
+        "nl",
+        "us",
+        "ca",
+        "au",
+        "tech",
+        "xyz",
+    )
+)
 
 
 def _named_package(rel: str) -> str:
@@ -96,21 +172,32 @@ def _named_package(rel: str) -> str:
         rel: The file's path, relative to the analysis root.
 
     Returns:
-        The dotted package when the path is a readable reverse-domain one, otherwise "".
+        The dotted package when the path is a readable reverse-domain one,
+        otherwise "".
 
     Implementation notes:
-        R8 renames packages to one or two characters ("G0", "p045z0"), and an obfuscated path says nothing about who wrote the code, so only a path that starts with a domain root and carries a real name under it counts. An unreadable path returns "" and its finding is left untouched.
+        R8 renames packages to one or two characters ("G0", "p045z0"), and an
+        obfuscated path says nothing about who wrote the code, so only a path
+        that starts with a domain root and carries a real name under it counts.
+        An unreadable path returns "" and its finding is left untouched.
     """
     segments = rel[len(_PLATFORM_SOURCES):].split("/")[:-1]
-    if len(segments) < 2 or segments[0] not in _PACKAGE_ROOTS or len(segments[1]) < 3:
+    if (
+        len(segments) < 2
+        or segments[0] not in _PACKAGE_ROOTS
+        or len(segments[1]) < 3
+    ):
         return ""
     return ".".join(segments)
 
 
-def demote_plugin_findings(findings: List[SastFinding], root: Path, profile_key: str) -> List[SastFinding]:
+def demote_plugin_findings(
+    findings: List[SastFinding], root: Path, profile_key: str
+) -> List[SastFinding]:
     """
     Purpose:
-        Report rule hits in a Flutter or React Native app's third-party plugin code as dependency notes rather than as app flaws.
+        Report rule hits in a Flutter or React Native app's third-party plugin
+        code as dependency notes rather than as app flaws.
 
     Parameters:
         findings: The rule findings, updated in place.
@@ -121,11 +208,26 @@ def demote_plugin_findings(findings: List[SastFinding], root: Path, profile_key:
         The same findings.
 
     Implementation notes:
-        A cross-platform app's platform layer carries every plugin's Java alongside the app's own few classes, and the generic Java rules fire on plugin internals: a root-detection library running "which su" is a Runtime.exec hit, and benchmark reports listed three of them at Medium as if the app ran shell commands. A finding in a readable package outside the app's own packages says where it is and is capped at Low, so it stays visible as a dependency note without being scored as the app's flaw; one already at Low or below still says where it is, since a published Runtime.exec hit inside a root-detection plugin read as the app's own code. Its CVSS vector is cleared, because severity is recomputed from a vector downstream and would otherwise undo the cap. Obfuscated paths are left alone, since R8 hides the app's own classes the same way.
+        A cross-platform app's platform layer carries every plugin's Java
+        alongside the app's own few classes, and the generic Java rules fire on
+        plugin internals: a root-detection library running "which su" is a
+        Runtime.exec hit, and benchmark reports listed three of them at Medium
+        as if the app ran shell commands. A finding in a readable package
+        outside the app's own packages says where it is and is capped at Low,
+        so it stays visible as a dependency note without being scored as the
+        app's flaw; one already at Low or below still says where it is, since a
+        published Runtime.exec hit inside a root-detection plugin read as the
+        app's own code. Its CVSS vector is cleared, because severity is
+        recomputed from a vector downstream and would otherwise undo the cap.
+        Obfuscated paths are left alone, since R8 hides the app's own classes
+        the same way.
     """
     if profile_key not in _CROSS_PLATFORM:
         return findings
-    app_dirs = tuple(_PLATFORM_SOURCES + package.replace(".", "/") + "/" for package in app_code_packages(root))
+    app_dirs = tuple(
+        _PLATFORM_SOURCES + package.replace(".", "/") + "/"
+        for package in app_code_packages(root)
+    )
     if not app_dirs:
         return findings
     for finding in findings:
@@ -139,13 +241,20 @@ def demote_plugin_findings(findings: List[SastFinding], root: Path, profile_key:
             finding.severity = "Low"
             finding.cvss_vector = ""
         finding.description = (
-            f"{finding.description} This code is in {package}, a third-party plugin bundled with the "
-            "app rather than the app's own code, so it is reported as a dependency note.").strip()
+            f"{finding.description} This code is in {package}, a third-party"
+            " plugin bundled with the app rather than the app's own code, so"
+            " it is reported as a dependency note."
+        ).strip()
     return findings
 
 
-def run_sast(source_root, profile_key: str = "java_kotlin", verbose: bool = False,
-             is_cancelled=None, apk_path=None) -> List[SastFinding]:
+def run_sast(
+    source_root,
+    profile_key: str = "java_kotlin",
+    verbose: bool = False,
+    is_cancelled=None,
+    apk_path=None,
+) -> List[SastFinding]:
     """
     Purpose:
         Run the rule engine over a decompiled tree.
@@ -155,7 +264,8 @@ def run_sast(source_root, profile_key: str = "java_kotlin", verbose: bool = Fals
         profile_key: Framework profile, selecting which extractors apply.
         verbose: Traces progress.
         is_cancelled: Polled between extractors.
-        apk_path: Path to the APK, for extractors that read the archive directly.
+        apk_path: Path to the APK, for extractors that read the archive
+            directly.
 
     Returns:
         The rule findings.
@@ -164,12 +274,20 @@ def run_sast(source_root, profile_key: str = "java_kotlin", verbose: bool = Fals
         ScanCancelled: When the user stopped the scan.
 
     Implementation notes:
-        A missing or invalid source root returns nothing rather than raising, since a framework whose decompilation failed should still complete its scan with whatever else was gathered. Each extractor is run under its own guard, so one failing costs its rules rather than the whole pass. Cancellation is checked between extractors, which is granular enough to stop promptly without interrupting one partway.
+        A missing or invalid source root returns nothing rather than raising,
+        since a framework whose decompilation failed should still complete its
+        scan with whatever else was gathered. Each extractor is run under its
+        own guard, so one failing costs its rules rather than the whole pass.
+        Cancellation is checked between extractors, which is granular enough to
+        stop promptly without interrupting one partway.
     """
     is_cancelled = is_cancelled or (lambda: False)
     root = Path(source_root) if source_root else None
     if root is None or not root.is_dir():
-        verbose_print(f"SAST: source root {source_root!r} is not a directory; skipping", verbose)
+        verbose_print(
+            f"SAST: source root {source_root!r} is not a directory; skipping",
+            verbose,
+        )
         return []
 
     names = _BY_PROFILE.get(profile_key, _DEFAULT_SCANNERS)
@@ -188,20 +306,30 @@ def run_sast(source_root, profile_key: str = "java_kotlin", verbose: bool = Fals
         except ScanCancelled:
             raise
         except Exception as exc:
-            verbose_print(f"SAST scanner {name!r} failed ({exc}); continuing", verbose)
+            verbose_print(
+                f"SAST scanner {name!r} failed ({exc}); continuing", verbose
+            )
             continue
         verbose_print(f"SAST {name}: {plural(len(found), 'finding')}", verbose)
         out += found
 
-    verbose_print(f"SAST: {plural(len(out), 'deterministic finding')} total", verbose)
+    verbose_print(
+        f"SAST: {plural(len(out), 'deterministic finding')} total", verbose
+    )
     return demote_plugin_findings(out, root, profile_key)
 
 
-def run_sast_findings(source_root, profile_key: str = "java_kotlin", verbose: bool = False,
-                      is_cancelled=None, apk_path=None) -> List[Dict[str, Any]]:
+def run_sast_findings(
+    source_root,
+    profile_key: str = "java_kotlin",
+    verbose: bool = False,
+    is_cancelled=None,
+    apk_path=None,
+) -> List[Dict[str, Any]]:
     """
     Purpose:
-        Run the rule engine and return its findings in the pipeline's dict shape.
+        Run the rule engine and return its findings in the pipeline's dict
+        shape.
 
     Parameters:
         source_root: Root of the decompiled source.
@@ -214,7 +342,8 @@ def run_sast_findings(source_root, profile_key: str = "java_kotlin", verbose: bo
         The findings as dicts.
     """
     return to_scan_findings(
-        run_sast(source_root, profile_key, verbose, is_cancelled, apk_path))
+        run_sast(source_root, profile_key, verbose, is_cancelled, apk_path)
+    )
 
 
 def summarize(findings: List[SastFinding]) -> Dict[str, int]:

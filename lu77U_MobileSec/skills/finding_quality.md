@@ -1,12 +1,12 @@
 # What Makes a Finding Worth Reporting
 
-Apply this while you write a finding, not after. A report where every real issue
-sits under nine pieces of filler is worse than a shorter report, because the
-reader stops at the filler and never reaches the real one.
+Apply this while you write a finding, not after. A report where every real
+issue sits under nine pieces of filler is worse than a shorter report, because
+the reader stops at the filler and never reaches the real one.
 
-The rule is not "report less". It is **report accurately**. A finding you cannot
-fully support still gets reported - at the severity you can support, with the
-gap stated. Downgrading is honest; padding and hedging are not.
+The rule is not "report less". It is **report accurately**. A finding you
+cannot fully support still gets reported - at the severity you can support,
+with the gap stated. Downgrading is honest; padding and hedging are not.
 
 ---
 
@@ -49,8 +49,8 @@ files is one finding. Merge it.
 
 **Would the fix be actionable?** "Validate input" is not a fix. "Compare
 `uri.getHost()` against an exact allowlist and reject every scheme but https"
-is. If you cannot write the concrete change, you have not understood the finding
-well enough to report it.
+is. If you cannot write the concrete change, you have not understood the
+finding well enough to report it.
 
 ---
 
@@ -59,7 +59,7 @@ well enough to report it.
 Name the weakest attacker who can actually reach the flaw, and nobody stronger:
 
 | Attacker | Reaches the flaw through |
-|---|---|
+| --- | --- |
 | remote | a web page, a link, a QR code, a network position, a server response |
 | another app | an exported component, a broadcast, a shared file, the clipboard, an unverified URL scheme |
 | physical | brief hands-on access to the device, unlocked or not |
@@ -90,10 +90,10 @@ Severity comes from the CVSS vector, and the vector comes from what the code
 does - not from how bad the class sounds.
 
 The most common error is `AV:N` on a local attack. An exported component is
-reached by another app *on the device*: that is `AV:L`. A deep link a victim must
-tap is `AV:N` but `UI:R`. Scope changes (`S:C`) when exploiting the flaw affects
-something beyond the vulnerable component's own authority - a WebView bridge
-reaching native code is the standard example.
+reached by another app *on the device*: that is `AV:L`. A deep link a victim
+must tap is `AV:N` but `UI:R`. Scope changes (`S:C`) when exploiting the flaw
+affects something beyond the vulnerable component's own authority - a WebView
+bridge reaching native code is the standard example.
 
 A finding with no demonstrated impact scores low across C/I/A, and a low CVSS
 score is a correct outcome, not a failure.

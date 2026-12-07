@@ -15,13 +15,13 @@ export interface ScanSummary {
   analysis_supported?: boolean;
 }
 
-export type ScanStatus =
-  | "queued"
-  | "running"
-  | "paused"
-  | "completed"
-  | "failed"
-  | "cancelled";
+export type ScanStatus
+  = | "queued"
+    | "running"
+    | "paused"
+    | "completed"
+    | "failed"
+    | "cancelled";
 
 export interface ScanMeta {
   id: string;
@@ -40,7 +40,12 @@ export interface ScanMeta {
    * out mid-scan) or "provider_unreachable" (the provider's host could not
    * be reached when the scan stopped using it). The last two retry
    * automatically once `resume_after` passes. */
-  pause_reason?: "user" | "interrupted" | "provider_quota" | "provider_unreachable" | null;
+  pause_reason?:
+    | "user"
+    | "interrupted"
+    | "provider_quota"
+    | "provider_unreachable"
+    | null;
   /** How many times auto-resume has already retried this scan after a
    * server-crash interruption. Separate from a quota pause's own counter
    * (`quota_resume_attempts`) - the two never share a budget. */
@@ -73,7 +78,12 @@ export interface CodeContext {
 
 /** What the validation gates concluded about a finding. */
 export interface GateResult {
-  verdict: "PASS" | "DOWNGRADE" | "CHAIN_REQUIRED" | "FALSE_POSITIVE" | "INFORMATIONAL";
+  verdict:
+    | "PASS"
+    | "DOWNGRADE"
+    | "CHAIN_REQUIRED"
+    | "FALSE_POSITIVE"
+    | "INFORMATIONAL";
   reasons: string[];
   warnings?: string[];
   /** Severity before grading - shown so a downgrade is visible, not silent. */
@@ -129,11 +139,16 @@ export interface Vulnerability {
     confirmed: boolean;
     with: { title: string; file: string; line: string };
   }[];
-  /** Which detector produced it: "static-analyzer", "semgrep", "chain-builder". */
+  /**
+   * Which detector produced it: "static-analyzer", "semgrep", "chain-builder".
+   */
   source?: string;
   /** Which surface agent found it. */
   surface?: string;
-  /** What phase 2 established on a device: the finding's own evidence, or why it could not be shown. */
+  /**
+   * What phase 2 established on a device: the finding's own evidence, or why
+   * it could not be shown.
+   */
   dynamic_verification?: DeviceVerdict | null;
 }
 
@@ -195,7 +210,9 @@ export interface ScanResult {
     low_count?: number;
     /** Refuted by the mechanical evidence gate - never counted or scored. */
     refuted_count?: number;
-    /** null when nothing was analysed - render an em dash, not a perfect score. */
+    /**
+     * null when nothing was analysed - render an em dash, not a perfect score.
+     */
     security_score?: number | null;
     /** Uncapped severity-weighted total. Comparable across scans; the 0-100
         score compresses at high finding counts and this one does not. */
@@ -346,10 +363,11 @@ async function http<T>(url: string, init?: RequestInit): Promise<T> {
     } catch {
       detail = await res.text();
     }
-    const message =
-      typeof detail === "string"
+    const message
+      = typeof detail === "string"
         ? detail
-        : (detail as { message?: string })?.message || `Request failed (${res.status})`;
+        : (detail as { message?: string })?.message
+          || `Request failed (${res.status})`;
     throw new ApiError(message, res.status, detail);
   }
   if (res.status === 204) return undefined as T;
@@ -375,8 +393,8 @@ export const api = {
     http<{ meta: ScanMeta; result: ScanResult | null }>(`/api/scans/${id}`),
   deleteScan: (id: string) =>
     http<{ deleted: string }>(`/api/scans/${id}`, { method: "DELETE" }),
-  /** Graceful cancel - the scan stops at its next checkpoint and keeps whatever
-   * findings it already produced. */
+  /** Graceful cancel - the scan stops at its next checkpoint and keeps
+   * whatever findings it already produced. */
   stopScan: (id: string) =>
     http<{ stopping: string }>(`/api/scans/${id}/stop`, { method: "POST" }),
   /** Pause at the next checkpoint, keeping all state so it can resume. */
@@ -442,19 +460,23 @@ export const api = {
       },
     ),
   listModels: (provider: string) =>
-    http<{ provider: string; models: string[] }>(`/api/settings/models/${provider}`),
+    http<{ provider: string; models: string[] }>(
+      `/api/settings/models/${provider}`,
+    ),
   /** Detection + live sign-in probe for a subscription-CLI-backed provider. */
   getCliStatus: (provider: string) =>
     http<CliStatus>(`/api/settings/cli-status/${provider}`),
   testProvider: (provider?: string) =>
-    http<{ ok: boolean; provider?: string; model?: string; error?: string | null }>(
-      "/api/settings/test",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ provider: provider ?? null }),
-      },
-    ),
+    http<{
+      ok: boolean;
+      provider?: string;
+      model?: string;
+      error?: string | null;
+    }>("/api/settings/test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ provider: provider ?? null }),
+    }),
 
   /**
    * A scan's complete log, oldest first.
@@ -463,9 +485,12 @@ export const api = {
    * nothing was recorded rather than nothing happened.
    */
   getLogs: (id: string, limit?: number) =>
-    http<{ scan_id: string; count: number; logs: LogLine[]; persisted: boolean }>(
-      `/api/scans/${id}/logs${limit ? `?limit=${limit}` : ""}`,
-    ),
+    http<{
+      scan_id: string;
+      count: number;
+      logs: LogLine[];
+      persisted: boolean;
+    }>(`/api/scans/${id}/logs${limit ? `?limit=${limit}` : ""}`),
 
   reportUrl: (id: string, fmt: "json" | "html" | "pdf") =>
     `/api/scans/${id}/report/${fmt}`,

@@ -3,7 +3,10 @@
 Module: lu77U_MobileSec.config.constants
 
 Purpose:
-    Central table of every fixed value the analysis pipeline shares: framework names, detection signatures, exclusion lists for framework noise, and the regular expressions used to recover findings from unstructured model output.
+    Central table of every fixed value the analysis pipeline shares: framework
+    names, detection signatures, exclusion lists for framework noise, and the
+    regular expressions used to recover findings from unstructured model
+    output.
 
 Responsibilities:
     Declare data only. No logic, no I/O, no imports beyond typing.
@@ -12,10 +15,19 @@ Dependencies:
     None.
 
 Implementation notes:
-    These values live here rather than beside their users because several of them are shared across package boundaries and must not drift. The framework name constants in particular are written into reports and compared after being read back, so two modules disagreeing about a spelling would be a silent, persistent bug. Keeping the exclusion tables as data means tuning what counts as framework noise is an edit to a list, not a change to the filtering logic.
+    These values live here rather than beside their users because several of
+    them are shared across package boundaries and must not drift. The framework
+    name constants in particular are written into reports and compared after
+    being read back, so two modules disagreeing about a spelling would be a
+    silent, persistent bug. Keeping the exclusion tables as data means tuning
+    what counts as framework noise is an edit to a list, not a change to the
+    filtering logic.
 
 Security considerations:
-    The detection signatures decide which analyzer runs. An APK can deliberately include a marker for a framework it does not use, so detection is advisory and every analyzer must tolerate input that does not match its expectations.
+    The detection signatures decide which analyzer runs. An APK can
+    deliberately include a marker for a framework it does not use, so detection
+    is advisory and every analyzer must tolerate input that does not match its
+    expectations.
 """
 
 DEFAULT_STRING_PREFIXES = [
@@ -28,51 +40,51 @@ DEFAULT_STRING_PREFIXES = [
     "org.apache.",
     "kotlin.",
     "io.flutter.",
-    'abc_', 
-    'androidx_', 
-    'appbar_', 
-    'bottom_sheet_', 
+    'abc_',
+    'androidx_',
+    'appbar_',
+    'bottom_sheet_',
     'bottomsheet_',
-    'character_counter_', 
-    'clear_text_', 
-    'error_', 
+    'character_counter_',
+    'clear_text_',
+    'error_',
     'exposed_dropdown_',
-    'fab_', 
-    'hide_bottom_', 
-    'icon_content_', 
-    'item_view_', 
+    'fab_',
+    'hide_bottom_',
+    'icon_content_',
+    'item_view_',
     'm3_',
-    'material_', 
-    'mtrl_', 
-    'password_toggle_', 
+    'material_',
+    'mtrl_',
+    'password_toggle_',
     'path_password_',
-    'search_menu_', 
-    'searchbar_', 
-    'searchview_', 
-    'side_sheet_', 
-    'status_bar_'
+    'search_menu_',
+    'searchbar_',
+    'searchview_',
+    'side_sheet_',
+    'status_bar_',
 ]
 
 DEFAULT_STRING_EXACT_MATCHES = {
-    "true", 
-    "false", 
-    "null", 
-    "undefined", 
-    "NaN", 
+    "true",
+    "false",
+    "null",
+    "undefined",
+    "NaN",
     "Infinity",
-    "onCreate", 
-    "onDestroy", 
-    "onPause", 
-    "onResume", 
-    "onStart", 
+    "onCreate",
+    "onDestroy",
+    "onPause",
+    "onResume",
+    "onStart",
     "onStop",
-    "main", 
-    "test", 
-    "debug", 
-    "release", 
+    "main",
+    "test",
+    "debug",
+    "release",
     "profile",
-    'search_menu_title', 
-    'submit'
+    'search_menu_title',
+    'submit',
 }
 
 FRAMEWORK_VALIDATION_PATTERNS = [
@@ -92,16 +104,16 @@ RESPONSE_PARSER_PATTERNS = [
     (r'line_number["\s:]+(\d+)', 'line_number'),
     (r'code_snippet["\s:]+(.+?)(?=",|\})', 'code_snippet'),
     (r'description["\s:]+([^",\n}]+)', 'description'),
-    (r'severity["\s:]+([^",\n}]+)', 'severity')
+    (r'severity["\s:]+([^",\n}]+)', 'severity'),
 ]
 
 ANDROGUARD_LOGGERS = [
     'androguard',
-    'androguard.misc', 
+    'androguard.misc',
     'androguard.core',
     'androguard.core.apk',
     'androguard.core.axml',
-    'androguard.decompiler'
+    'androguard.decompiler',
 ]
 
 DANGEROUS_PERMISSIONS = [
@@ -119,7 +131,7 @@ DANGEROUS_PERMISSIONS = [
     'android.permission.CALL_PHONE',
     'android.permission.INSTALL_PACKAGES',
     'android.permission.SYSTEM_ALERT_WINDOW',
-    'android.permission.WRITE_SETTINGS'
+    'android.permission.WRITE_SETTINGS',
 ]
 
 PERMISSION_PATTERNS = [
@@ -145,19 +157,19 @@ TECH_DETECTION_MAP = {
     FRAMEWORK_FLUTTER: [
         "libflutter.so",
         "assets/flutter_assets/",
-        "isolate_snapshot"
+        "isolate_snapshot",
     ],
     FRAMEWORK_REACT_NATIVE: [
         "libreactnativejni.so",
         "assets/index.android.bundle",
         "index.bundle",
         "libhermes.so",
-        "libjsi.so"
+        "libjsi.so",
     ],
     FRAMEWORK_CORDOVA: [
         "assets/www/index.html",
         "assets/www/cordova.js",
-        "assets/www/cordova_plugins.js"
+        "assets/www/cordova_plugins.js",
     ],
     FRAMEWORK_XAMARIN: [
         "assemblies/Sikur.Monodroid.dll",
@@ -177,25 +189,19 @@ TECH_DETECTION_MAP = {
     FRAMEWORK_UNITY: [
         "libunity.so",
         "assets/bin/Data/Managed/UnityEngine.dll",
-        "assets/bin/Data/Managed/UnityEditor.dll"
+        "assets/bin/Data/Managed/UnityEditor.dll",
     ],
-    FRAMEWORK_UNREAL: [
-        "libUE4.so",
-        "assets/Unreal/UE4Game/Manifest.xml"
-    ],
+    FRAMEWORK_UNREAL: ["libUE4.so", "assets/Unreal/UE4Game/Manifest.xml"],
     FRAMEWORK_LIBGDX: [
         "libgdx.so",
         "assets/libgdx/lwjgl.so",
-        "assets/libgdx.jar"
+        "assets/libgdx.jar",
     ],
-    FRAMEWORK_EXPO: [
-        "assets/shell-app.bundle",
-        "assets/expo-manifest.json"
-    ],
+    FRAMEWORK_EXPO: ["assets/shell-app.bundle", "assets/expo-manifest.json"],
     FRAMEWORK_KONY: [
         "assets/kony.js",
         "assets/konyframework.js",
-        "assets/KonyApps/config.json"
+        "assets/KonyApps/config.json",
     ],
 }
 
@@ -203,7 +209,7 @@ CORDOVA_APK_INDICATORS = [
     'assets/www/index.html',
     'assets/www/cordova.js',
     'assets/www/cordova_plugins.js',
-    'res/xml/config.xml'
+    'res/xml/config.xml',
 ]
 
 CORDOVA_APK_CLASS_INDICATORS = [
@@ -211,7 +217,7 @@ CORDOVA_APK_CLASS_INDICATORS = [
     'org/apache/cordova/engine/SystemWebViewEngine',
     'org/apache/cordova/PluginManager',
     'org/apache/cordova/CordovaWebView',
-    'org/apache/cordova/ConfigXmlParser'
+    'org/apache/cordova/ConfigXmlParser',
 ]
 
 CORDOVA_PROJECT_INDICATORS = [
@@ -219,25 +225,21 @@ CORDOVA_PROJECT_INDICATORS = [
     'www/index.html',
     'www/cordova.js',
     'platforms/android',
-    'plugins'
+    'plugins',
 ]
 
 KONY_APK_INDICATORS = [
     'assets/kony.js',
     'assets/konyframework.js',
-    'assets/KonyApps/config.json'
+    'assets/KonyApps/config.json',
 ]
 
-KONY_PROJECT_INDICATORS = [
-    'kony',
-    'KonyApps',
-    'modules/kony'
-]
+KONY_PROJECT_INDICATORS = ['kony', 'KonyApps', 'modules/kony']
 
 KONY_PROJECT_FILES = [
     'kony.properties',
     'projectProperties.json',
-    'projectsettings.json'
+    'projectsettings.json',
 ]
 
 XAMARIN_APK_INDICATORS = [
@@ -251,21 +253,17 @@ XAMARIN_APK_INDICATORS = [
     'libassemblies.armeabi-v7a.blob.so',
     'libmonodroid.so',
     'libmonosgen-2.0.so',
-    'libxamarin-app.so'
+    'libxamarin-app.so',
 ]
 
 XAMARIN_PROJECT_FILES = [
     '*.csproj',
     '*.sln',
     'Resources/',
-    'Properties/AndroidManifest.xml'
+    'Properties/AndroidManifest.xml',
 ]
 
-XAMARIN_PROJECT_EXTENSIONS = [
-    '.csproj',
-    '.sln',
-    '.xaml'
-]
+XAMARIN_PROJECT_EXTENSIONS = ['.csproj', '.sln', '.xaml']
 
 UNITY_APK_INDICATORS = [
     'libunity.so',
@@ -273,49 +271,28 @@ UNITY_APK_INDICATORS = [
     'assets/bin/Data/Managed/UnityEngine.dll',
     'assets/bin/Data/Managed/UnityEditor.dll',
     'assets/bin/Data/level0',
-    'assets/bin/Data/sharedassets0.assets'
+    'assets/bin/Data/sharedassets0.assets',
 ]
 
-UNITY_PROJECT_INDICATORS = [
-    'Assets/',
-    'ProjectSettings/',
-    'Library/'
-]
+UNITY_PROJECT_INDICATORS = ['Assets/', 'ProjectSettings/', 'Library/']
 
-UNITY_PROJECT_FILES = [
-    'ProjectSettings.asset',
-    'ProjectVersion.txt'
-]
+UNITY_PROJECT_FILES = ['ProjectSettings.asset', 'ProjectVersion.txt']
 
 UNREAL_APK_INDICATORS = [
     'libUE4.so',
     'libUnreal.so',
     'assets/Unreal/UE4Game/Manifest.xml',
-    'assets/Unreal/'
+    'assets/Unreal/',
 ]
 
-UNREAL_PROJECT_INDICATORS = [
-    'Config/',
-    'Content/',
-    'Source/',
-    '*.uproject'
-]
+UNREAL_PROJECT_INDICATORS = ['Config/', 'Content/', 'Source/', '*.uproject']
 
 LIBGDX_APK_INDICATORS = [
     "libgdx.so",
     "assets/libgdx/lwjgl.so",
-    "assets/libgdx.jar"
+    "assets/libgdx.jar",
 ]
 
-LIBGDX_PROJECT_INDICATORS = [
-    "android/",
-    "core/",
-    "desktop/",
-    "ios/"
-]
+LIBGDX_PROJECT_INDICATORS = ["android/", "core/", "desktop/", "ios/"]
 
-LIBGDX_GRADLE_KEYWORDS = [
-    "com.badlogicgames.gdx",
-    "gdxVersion",
-    "libgdx"
-]
+LIBGDX_GRADLE_KEYWORDS = ["com.badlogicgames.gdx", "gdxVersion", "libgdx"]

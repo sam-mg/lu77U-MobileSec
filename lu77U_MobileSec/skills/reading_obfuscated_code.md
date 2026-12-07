@@ -1,8 +1,9 @@
 # Working in Obfuscated Code
 
 Almost every app worth scanning is obfuscated. Class and method names are gone,
-control flow is rearranged, and strings may be encrypted. That does not make the
-app unreadable - it makes *names* unreadable, and names were never the evidence.
+control flow is rearranged, and strings may be encrypted. That does not make
+the app unreadable - it makes *names* unreadable, and names were never the
+evidence.
 
 The failure mode this skill exists to prevent: reading three meaningless files,
 concluding the app is opaque, and reporting only the manifest. The most serious
@@ -17,7 +18,7 @@ Obfuscators rename what they can prove is safe to rename. Everything below is
 untouched, and all of it is evidence:
 
 | Survives | Why | What it gives you |
-|---|---|---|
+| --- | --- | --- |
 | Framework API calls | Renaming `loadUrl` would break the platform | Every sink in `android_analysis` |
 | Annotations | Read reflectively at runtime | `@JavascriptInterface`, `@SerializedName`, DI graphs |
 | String literals | Only removed by a separate string-encryption pass | URLs, keys, SQL, error text, log tags |
@@ -43,8 +44,8 @@ legible.
    message, a preference key - is a search term that finds every class touching
    that feature. This is the single most effective technique in an obfuscated
    app: find one string you understand, then find everything referencing it.
-4. **Follow native symbols back.** `Java_com_target_crypto_KeyStore_decrypt` in a
-   `.so` names a class the Java side no longer names, and tells you where the
+4. **Follow native symbols back.** `Java_com_target_crypto_KeyStore_decrypt` in
+   a `.so` names a class the Java side no longer names, and tells you where the
    interesting code went.
 
 ---
@@ -54,28 +55,28 @@ legible.
 **Renaming.** `a.b.c`, single-letter methods, numeric suffixes (`C0900k`).
 Nothing to do about it - work by call signature.
 
-**Overload packing.** Many unrelated methods share a name, distinguished only by
-signature. When you trace a call, match the argument types, not the name.
+**Overload packing.** Many unrelated methods share a name, distinguished only
+by signature. When you trace a call, match the argument types, not the name.
 
 **Synthetic accessors.** `access$000`-style bridges between inner and outer
 classes. They are compiler output; step through them.
 
 **String encryption.** Literals replaced by calls like `a.b("x8f2...")`. The
 decrypt routine is in the app and is usually one small class used everywhere -
-find one call site, read the routine, and you know the scheme for the whole app.
-If it is a simple XOR or a table substitution you can often decode by hand.
-If you cannot, say so: an encrypted-strings app is a coverage gap, and stating
-it plainly is worth more than pretending the strings were not there.
+find one call site, read the routine, and you know the scheme for the whole
+app. If it is a simple XOR or a table substitution you can often decode by
+hand. If you cannot, say so: an encrypted-strings app is a coverage gap, and
+stating it plainly is worth more than pretending the strings were not there.
 
 **Control-flow flattening.** Method bodies become a `while` loop around a
 `switch` on a state variable, with the real logic scattered across cases. Read
-the cases as a graph rather than top to bottom, and use the constants assigned to
-the state variable to order them.
+the cases as a graph rather than top to bottom, and use the constants assigned
+to the state variable to order them.
 
-**Reflection instead of direct calls.** `Class.forName` with a name assembled at
-runtime hides the callee from static analysis. Whatever assembles that name is
-where to read; if it comes from a server response or an Intent extra, that is a
-finding in its own right (`CODE-02`).
+**Reflection instead of direct calls.** `Class.forName` with a name assembled
+at runtime hides the callee from static analysis. Whatever assembles that name
+is where to read; if it comes from a server response or an Intent extra, that
+is a finding in its own right (`CODE-02`).
 
 **Packing.** A tiny `classes.dex` next to a large `.so` or an encrypted asset
 means the real DEX is loaded at runtime and is not in the tree you were given.
@@ -87,7 +88,8 @@ packer and the coverage gap, and hand it to the dynamic phase.
 
 ## Kotlin decompiles noisily
 
-Most of what looks wrong in decompiled Kotlin is the compiler, not the developer.
+Most of what looks wrong in decompiled Kotlin is the compiler, not the
+developer.
 
 - `Intrinsics.checkNotNullParameter(x, "x")` at the top of every method - null
   checks, ignore them.
@@ -100,8 +102,8 @@ Most of what looks wrong in decompiled Kotlin is the compiler, not the developer
 - Data classes generate `component1()`, `copy()`, `hashCode()` - never worth
   reading.
 
-None of that is a finding. Reporting decompiler artefacts as logic bugs is how a
-report loses the reader.
+None of that is a finding. Reporting decompiler artefacts as logic bugs is how
+a report loses the reader.
 
 ---
 

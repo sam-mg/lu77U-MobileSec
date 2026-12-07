@@ -1,0 +1,11 @@
+[flake8]
+max-line-length = 79
+extend-exclude =
+    etc,
+    .venv,
+    build,
+    dist,
+    demo-dist,
+    brag-output,
+    node_modules,
+    *.egg-info

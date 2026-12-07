@@ -22,8 +22,10 @@
  * styled exactly as in the real app but never reaches a real action.
  */
 
-export const DEMO_MESSAGE =
-  "This is a static demonstration - no analysis runs here. Install and run lu77U-MobileSec locally to analyze your own app.";
+export const DEMO_MESSAGE
+  = "This is a static demonstration - no analysis runs here. "
+    + "Install and run lu77U-MobileSec locally to analyze your "
+    + "own app.";
 
 /** Fired on `window` whenever a blocked action is attempted, so the toast in
  * `demo-notice.tsx` can surface it without this module reaching into React. */
@@ -32,7 +34,9 @@ export const DEMO_BLOCKED_EVENT = "demo:blocked";
 const realFetch = window.fetch.bind(window);
 
 function notifyDemo() {
-  window.dispatchEvent(new CustomEvent(DEMO_BLOCKED_EVENT, { detail: DEMO_MESSAGE }));
+  window.dispatchEvent(
+    new CustomEvent(DEMO_BLOCKED_EVENT, { detail: DEMO_MESSAGE }),
+  );
 }
 
 /** Resolve a `demo-data/...` file relative to wherever this page actually
@@ -41,7 +45,7 @@ function dataUrl(relPath: string): string {
   return new URL(`demo-data/${relPath}`, document.baseURI).toString();
 }
 
-async function readJsonFile(relPath: string): Promise<any | null> {
+async function readJsonFile(relPath: string): Promise<unknown | null> {
   try {
     const res = await realFetch(dataUrl(relPath));
     if (!res.ok) return null;
@@ -75,7 +79,8 @@ function requestUrl(input: RequestInfo | URL): string {
 
 function requestMethod(input: RequestInfo | URL, init?: RequestInit): string {
   if (init?.method) return init.method.toUpperCase();
-  if (typeof input !== "string" && !(input instanceof URL)) return (input.method || "GET").toUpperCase();
+  if (typeof input !== "string" && !(input instanceof URL))
+    return (input.method || "GET").toUpperCase();
   return "GET";
 }
 
@@ -83,7 +88,12 @@ async function handleApi(pathname: string, method: string): Promise<Response> {
   if (method !== "GET") return denied();
 
   if (pathname === "/api/version") {
-    return jsonResponse((await readJsonFile("version.json")) ?? { name: "lu77U-MobileSec", version: "" });
+    return jsonResponse(
+      (await readJsonFile("version.json")) ?? {
+        name: "lu77U-MobileSec",
+        version: "",
+      },
+    );
   }
   if (pathname === "/api/status") {
     return jsonResponse((await readJsonFile("status.json")) ?? {});
@@ -101,7 +111,12 @@ async function handleApi(pathname: string, method: string): Promise<Response> {
   // than an error the UI would have to render.
   let m = pathname.match(/^\/api\/scans\/([^/]+)\/logs$/);
   if (m) {
-    return jsonResponse({ scan_id: m[1], count: 0, logs: [], persisted: false });
+    return jsonResponse({
+      scan_id: m[1],
+      count: 0,
+      logs: [],
+      persisted: false,
+    });
   }
 
   m = pathname.match(/^\/api\/scans\/([^/]+)$/);
@@ -142,7 +157,10 @@ async function handleApi(pathname: string, method: string): Promise<Response> {
 }
 
 function installFetchPatch() {
-  window.fetch = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  window.fetch = (async (
+    input: RequestInfo | URL,
+    init?: RequestInit,
+  ): Promise<Response> => {
     const url = requestUrl(input);
     let pathname: string;
     try {
@@ -169,7 +187,8 @@ function installConfirmPatch() {
 }
 
 /**
- * Report/log download links (`ReportLink` in ScanDetail.tsx, `logsDownloadUrl`)
+ * Report/log download links (`ReportLink` in ScanDetail.tsx,
+ * `logsDownloadUrl`)
  * are plain `<a href="/api/...">` anchors, not `fetch` calls - caught here
  * with one document-level listener instead of editing that component.
  */
@@ -177,7 +196,9 @@ function installDownloadInterceptor() {
   document.addEventListener(
     "click",
     (e) => {
-      const anchor = (e.target as HTMLElement)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      const anchor = (e.target as HTMLElement)?.closest?.(
+        "a[href]",
+      ) as HTMLAnchorElement | null;
       if (!anchor) return;
       const href = anchor.getAttribute("href") || "";
       if (!href.startsWith("/api/")) return;

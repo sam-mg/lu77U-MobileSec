@@ -1,0 +1,15 @@
+---
+# yamllint's own defaults, held to the 79-column standard CLAUDE.md sets for
+# every file, with warnings failing the gate like errors.
+extends: default
+
+rules:
+  line-length:
+    max: 79
+    allow-non-breakable-words: true
+    allow-non-breakable-inline-mappings: true
+  # GitHub Actions requires the key "on", which YAML 1.1 reads as a boolean;
+  # values are still checked.
+  truthy:
+    allowed-values: ["true", "false"]
+    check-keys: false

@@ -3,19 +3,31 @@
 Module: lu77U_MobileSec.report_generator.comprehensive_html_builder
 
 Purpose:
-    Build the full security report: the findings with their evidence, the gate verdicts that shaped them, the chains they form, what the analysis did and did not cover, and the app's identity.
+    Build the full security report: the findings with their evidence, the gate
+    verdicts that shaped them, the chains they form, what the analysis did and
+    did not cover, and the app's identity.
 
 Responsibilities:
-    Assemble every section, render code excerpts with highlighting, and escape everything that came from the APK.
+    Assemble every section, render code excerpts with highlighting, and escape
+    everything that came from the APK.
 
 Dependencies:
     The syntax highlighter, the line-span parser.
 
 Implementation notes:
-    This is the report a reader actually acts on, so it is built to be defensible rather than merely informative: each finding carries its evidence, its verdict and the reason behind that verdict, and the coverage notices state plainly where the analysis was incomplete. The same document is rendered to HTML and to PDF, which is why nothing here references a remote resource.
+    This is the report a reader actually acts on, so it is built to be
+    defensible rather than merely informative: each finding carries its
+    evidence, its verdict and the reason behind that verdict, and the coverage
+    notices state plainly where the analysis was incomplete. The same document
+    is rendered to HTML and to PDF, which is why nothing here references a
+    remote resource.
 
 Security considerations:
-    Every APK-derived value goes through the escape helper before it reaches the document. This matters more here than anywhere else in the tool: a finding's title, file path and code excerpt are all attacker-influenced, and this report is opened in a browser. Any new interpolation added here must be escaped the same way.
+    Every APK-derived value goes through the escape helper before it reaches
+    the document. This matters more here than anywhere else in the tool: a
+    finding's title, file path and code excerpt are all attacker-influenced,
+    and this report is opened in a browser. Any new interpolation added here
+    must be escaped the same way.
 """
 
 import html as _html
@@ -33,6 +45,7 @@ from .._metadata import HOMEPAGE
 from ..ai.schema import parse_line_span
 from .syntax_highlight import highlight_lines, SYNTAX_CSS
 
+
 def _e(value) -> str:
     """
     Purpose:
@@ -45,12 +58,20 @@ def _e(value) -> str:
         The HTML-escaped text, or an empty string for a falsy value.
 
     Security considerations:
-        This is the single escaping point for the report. Values reaching it come from an untrusted APK -- app labels, class names, code excerpts, model-written descriptions -- and the report is rendered by a browser. Interpolating any such value without it would be stored cross-site scripting in a document the analyst opens.
+        This is the single escaping point for the report. Values reaching it
+        come from an untrusted APK -- app labels, class names, code excerpts,
+        model-written descriptions -- and the report is rendered by a browser.
+        Interpolating any such value without it would be stored cross-site
+        scripting in a document the analyst opens.
 
     Implementation notes:
-        Falsy values become an empty string rather than the text "None" or "0", so an absent field renders as blank. Note that a genuine zero also renders blank, which is acceptable because no numeric field is passed through here.
+        Falsy values become an empty string rather than the text "None" or "0",
+        so an absent field renders as blank. Note that a genuine zero also
+        renders blank, which is acceptable because no numeric field is passed
+        through here.
     """
     return _html.escape(str(value)) if value else ""
+
 
 SEVERITY_ORDER = ["critical", "high", "medium", "low", "info"]
 
@@ -72,6 +93,7 @@ SEVERITY_DESCRIPTIONS = {
 
 _SEVERITY_RANK = {name: i for i, name in enumerate(SEVERITY_ORDER)}
 
+
 def _normalize_severity(value) -> str:
     """
     Purpose:
@@ -84,10 +106,14 @@ def _normalize_severity(value) -> str:
         One of the five known severity keys.
 
     Implementation notes:
-        An unrecognised severity becomes informational rather than raising, because this runs during rendering and an unexpected value must not lose the whole report. The validation upstream is what keeps that case from arising.
+        An unrecognised severity becomes informational rather than raising,
+        because this runs during rendering and an unexpected value must not
+        lose the whole report. The validation upstream is what keeps that case
+        from arising.
     """
     severity = str(value or "info").strip().lower()
     return severity if severity in _SEVERITY_RANK else "info"
+
 
 class ComprehensiveHTMLBuilder:
     """
@@ -98,11 +124,14 @@ class ComprehensiveHTMLBuilder:
         verbose: Whether building is traced.
 
     Invariants:
-        The document is self-contained: styles are inlined and no remote resource is referenced, so it renders identically offline and through the PDF engine.
+        The document is self-contained: styles are inlined and no remote
+        resource is referenced, so it renders identically offline and through
+        the PDF engine.
 
     Thread-safety:
         Holds no per-report state.
     """
+
     def __init__(self, verbose: bool = False):
         """
         Purpose:
@@ -114,7 +143,12 @@ class ComprehensiveHTMLBuilder:
         self.verbose = verbose
         verbose_print("ComprehensiveHTMLBuilder initialized", self.verbose)
 
-    def build_comprehensive_report(self, detection_result: DetectionResult, vulnerability_results: Optional[Dict] = None, analyzer_results: Optional[Dict] = None) -> str:
+    def build_comprehensive_report(
+        self,
+        detection_result: DetectionResult,
+        vulnerability_results: Optional[Dict] = None,
+        analyzer_results: Optional[Dict] = None,
+    ) -> str:
         """
         Purpose:
             Assemble the complete report document.
@@ -128,27 +162,49 @@ class ComprehensiveHTMLBuilder:
             The report HTML.
 
         Implementation notes:
-            Sections are ordered for a reader working top to bottom: the header and its score, then any coverage caveats, then the statistics, the index, and finally the findings in full. The caveats come before the numbers deliberately -- a reader should know the analysis was incomplete before they read a count. A failed analysis gets its own notice in place of the statistics, which would otherwise announce that nothing was found and a score of 100 for an app nobody read.
+            Sections are ordered for a reader working top to bottom: the header
+            and its score, then any coverage caveats, then the statistics, the
+            index, and finally the findings in full. The caveats come before
+            the numbers deliberately -- a reader should know the analysis was
+            incomplete before they read a count. A failed analysis gets its own
+            notice in place of the statistics, which would otherwise announce
+            that nothing was found and a score of 100 for an app nobody read.
         """
-        is_unsupported = bool(analyzer_results and analyzer_results.get('unsupported_framework', False))
-        all_vulnerabilities = self._extract_vulnerabilities(vulnerability_results, is_unsupported)
-        vulnerabilities = [v for v in all_vulnerabilities
-                           if not (v.get('gate_result') or {}).get('mechanically_refuted')]
-        refuted_vulnerabilities = [v for v in all_vulnerabilities
-                                   if (v.get('gate_result') or {}).get('mechanically_refuted')]
+        is_unsupported = bool(
+            analyzer_results
+            and analyzer_results.get('unsupported_framework', False)
+        )
+        all_vulnerabilities = self._extract_vulnerabilities(
+            vulnerability_results, is_unsupported
+        )
+        vulnerabilities = [
+            v
+            for v in all_vulnerabilities
+            if not (v.get('gate_result') or {}).get('mechanically_refuted')
+        ]
+        refuted_vulnerabilities = [
+            v
+            for v in all_vulnerabilities
+            if (v.get('gate_result') or {}).get('mechanically_refuted')
+        ]
 
         html = self._build_html_header()
         verbose_print("HTML header built", self.verbose)
 
-        html += self._build_report_header(detection_result, vulnerabilities, is_unsupported)
+        html += self._build_report_header(
+            detection_result, vulnerabilities, is_unsupported
+        )
         verbose_print("Report header built", self.verbose)
 
         html += self._build_coverage_notice(analyzer_results)
         html += self._build_scope_notice(analyzer_results)
         html += self._build_limitation_notice(analyzer_results)
 
-        analysis_failed = bool(analyzer_results) and not is_unsupported and (
-            analyzer_results.get('decompilation_status') == 'Failed')
+        analysis_failed = (
+            bool(analyzer_results)
+            and not is_unsupported
+            and (analyzer_results.get('decompilation_status') == 'Failed')
+        )
         if is_unsupported:
             html += self._build_unsupported_notice(analyzer_results)
             verbose_print("Unsupported-framework notice built", self.verbose)
@@ -171,29 +227,41 @@ class ComprehensiveHTMLBuilder:
         html += self._build_app_info_section(detection_result)
         verbose_print("App info section built", self.verbose)
 
-        html += self._build_analysis_details_section(detection_result, analyzer_results)
+        html += self._build_analysis_details_section(
+            detection_result, analyzer_results
+        )
         verbose_print("Analysis details section built", self.verbose)
 
         html += self._build_footer()
         verbose_print("Footer built", self.verbose)
 
-        verbose_print(f"Comprehensive HTML content building complete - total length: {len(html)} characters", self.verbose)
+        verbose_print(
+            "Comprehensive HTML content building complete - total length:"
+            f" {len(html)} characters",
+            self.verbose,
+        )
         return html
 
-    def _extract_vulnerabilities(self, vulnerability_results: Optional[Dict], is_unsupported: bool) -> List[Dict]:
+    def _extract_vulnerabilities(
+        self, vulnerability_results: Optional[Dict], is_unsupported: bool
+    ) -> List[Dict]:
         """
         Purpose:
-            Pull the finding list out of the results, whichever shape it arrived in.
+            Pull the finding list out of the results, whichever shape it
+            arrived in.
 
         Parameters:
             vulnerability_results: Findings from the analysis.
-            is_unsupported: Whether the framework was one this tool cannot analyse deeply.
+            is_unsupported: Whether the framework was one this tool cannot
+                analyse deeply.
 
         Returns:
             The findings.
 
         Implementation notes:
-            An unsupported framework yields no findings rather than an empty analysis presented as a clean result; the accompanying notice explains why.
+            An unsupported framework yields no findings rather than an empty
+            analysis presented as a clean result; the accompanying notice
+            explains why.
         """
         if is_unsupported or not vulnerability_results:
             return []
@@ -209,12 +277,19 @@ class ComprehensiveHTMLBuilder:
             The opening HTML.
 
         Implementation notes:
-            The stylesheet is inlined rather than linked so the document is a single portable file that renders the same when emailed, archived, or fed to the PDF engine.
+            The stylesheet is inlined rather than linked so the document is a
+            single portable file that renders the same when emailed, archived,
+            or fed to the PDF engine.
         """
-        verbose_print("Building comprehensive HTML document header", self.verbose)
+        verbose_print(
+            "Building comprehensive HTML document header", self.verbose
+        )
         css_preview = self._get_comprehensive_css()[:120]
         css_preview_oneline = css_preview.replace('\n', ' ')
-        verbose_print(f"CSS preview (first 120 chars): {css_preview_oneline}", self.verbose)
+        verbose_print(
+            f"CSS preview (first 120 chars): {css_preview_oneline}",
+            self.verbose,
+        )
 
         return f"""<!DOCTYPE html>
 <html lang="en">
@@ -239,7 +314,10 @@ class ComprehensiveHTMLBuilder:
             The CSS.
 
         Implementation notes:
-            Severity colours are defined once here and referenced by class throughout, so the dot in the index and the badge on a finding cannot disagree. Print rules are included alongside the screen ones, so the browser's own print output matches the generated PDF.
+            Severity colours are defined once here and referenced by class
+            throughout, so the dot in the index and the badge on a finding
+            cannot disagree. Print rules are included alongside the screen
+            ones, so the browser's own print output matches the generated PDF.
         """
         return """
         @page {
@@ -247,7 +325,8 @@ class ComprehensiveHTMLBuilder:
             size: A4;
             @bottom-center {
                 content: "__APP_NAME__ - Page " counter(page);
-                font-family: "Menlo", "SF Mono", Monaco, "DejaVu Sans Mono", monospace;
+                font-family: "Menlo", "SF Mono", Monaco, "DejaVu Sans Mono", \
+monospace;
                 font-size: 7.5pt;
                 color: #9099A8;
             }
@@ -256,7 +335,8 @@ class ComprehensiveHTMLBuilder:
         * { box-sizing: border-box; }
 
         body {
-            font-family: "Menlo", "SF Mono", Monaco, "DejaVu Sans Mono", monospace;
+            font-family: "Menlo", "SF Mono", Monaco, "DejaVu Sans Mono", \
+monospace;
             font-size: 9pt;
             line-height: 1.55;
             color: #1F2430;
@@ -332,7 +412,8 @@ class ComprehensiveHTMLBuilder:
             padding: 24px 0;
         }
 
-        /* --- Notice / callout card (unsupported framework, no findings) --- */
+        /* --- Notice / callout card (unsupported framework, no findings) --- \
+*/
         .notice-card {
             background: #FAFBFC;
             border: 1px solid #E7E9EE;
@@ -393,7 +474,8 @@ class ComprehensiveHTMLBuilder:
             padding: 10px 14px 10px 26px;
             margin-bottom: 10px;
         }
-        .component-list li { font-size: 8pt; margin: 2px 0; word-break: break-all; }
+        .component-list li { font-size: 8pt; margin: 2px 0; word-break: \
+break-all; }
 
         /* --- Framework badges --- */
         .framework-badges { margin-top: 8px; }
@@ -459,8 +541,10 @@ class ComprehensiveHTMLBuilder:
             margin-bottom: 10px;
             min-height: 26px;
         }
-        .stat-card-pct { font-size: 15pt; font-weight: bold; margin-bottom: 8px; }
-        .stat-bar-track { background: #E7E9EE; border-radius: 4px; height: 5px; overflow: hidden; }
+        .stat-card-pct { font-size: 15pt; font-weight: bold; margin-bottom: \
+8px; }
+        .stat-bar-track { background: #E7E9EE; border-radius: 4px; height: \
+5px; overflow: hidden; }
         .stat-bar-fill { height: 100%; border-radius: 4px; }
         .security-score { margin-top: 12px; font-size: 9pt; color: #3A404A; }
         .security-score strong { font-size: 10.5pt; }
@@ -471,7 +555,8 @@ class ComprehensiveHTMLBuilder:
             border-radius: 10px;
             overflow: hidden;
         }
-        .index-table { width: 100%; border-collapse: collapse; font-size: 8.3pt; }
+        .index-table { width: 100%; border-collapse: collapse; font-size: \
+8.3pt; }
         .index-table th {
             text-align: left;
             background: #FAFBFC;
@@ -488,8 +573,10 @@ class ComprehensiveHTMLBuilder:
             vertical-align: middle;
         }
         .index-table tr:last-child td { border-bottom: none; }
-        .index-table td.num, .index-table th.num { width: 30px; color: #6A7280; }
-        .index-table td.amount, .index-table th.amount { width: 70px; text-align: right; }
+        .index-table td.num, .index-table th.num { width: 30px; color: \
+#6A7280; }
+        .index-table td.amount, .index-table th.amount { width: 70px; \
+text-align: right; }
 
         /* --- Vulnerability detail items --- */
         .vuln-item {
@@ -505,7 +592,8 @@ class ComprehensiveHTMLBuilder:
         .vuln-item.info     { border-left-color: #5B7C99; }
 
         .vuln-item-head { margin-bottom: 8px; }
-        .vuln-item-title { font-size: 10.5pt; font-weight: bold; color: #1F2430; vertical-align: middle; }
+        .vuln-item-title { font-size: 10.5pt; font-weight: bold; color: \
+#1F2430; vertical-align: middle; }
 
         .found-in { font-size: 8.3pt; color: #6A7280; margin: 4px 0 10px 0; }
         .found-in code {
@@ -523,7 +611,8 @@ class ComprehensiveHTMLBuilder:
             color: #6A7280;
             margin: 14px 0 5px 0;
         }
-        .vuln-item p { font-size: 8.8pt; line-height: 1.55; margin: 0 0 4px 0; color: #2B303B; }
+        .vuln-item p { font-size: 8.8pt; line-height: 1.55; margin: 0 0 4px \
+0; color: #2B303B; }
 
         .code-block {
             border: 1px solid #E7E9EE;
@@ -532,7 +621,8 @@ class ComprehensiveHTMLBuilder:
             margin: 6px 0 6px 0;
             background: #F5F6F8;
         }
-        .code-table { width: 100%; border-collapse: collapse; font-size: 7.8pt; }
+        .code-table { width: 100%; border-collapse: collapse; font-size: \
+7.8pt; }
         .code-table td.ln {
             width: 1%;
             white-space: nowrap;
@@ -585,9 +675,12 @@ class ComprehensiveHTMLBuilder:
             margin-left: 8px;
             vertical-align: middle;
         }
-        .dyn-pill.verified { background: #E3F3EC; color: #1F5C42; border: 1px solid #3D9A6E; }
-        .dyn-pill.unverified { background: #FBE9E4; color: #7A241D; border: 1px solid #E0654F; text-decoration: line-through; }
-        .dyn-pill.notattempted { background: #F1F2F5; color: #4A5160; border: 1px solid #C7CCD4; }
+        .dyn-pill.verified { background: #E3F3EC; color: #1F5C42; border: 1px \
+solid #3D9A6E; }
+        .dyn-pill.unverified { background: #FBE9E4; color: #7A241D; border: \
+1px solid #E0654F; text-decoration: line-through; }
+        .dyn-pill.notattempted { background: #F1F2F5; color: #4A5160; border: \
+1px solid #C7CCD4; }
 
         /* Exploit chains: the one finding type that is worse than it looks,
            so it is marked in the strongest colour on the page. */
@@ -616,14 +709,17 @@ class ComprehensiveHTMLBuilder:
            not draw the eye away from the ones that were not. */
         .callout.gate { background: #F1F2F5; color: #4A5160; }
         .callout.gate .callout-label { color: #6A7280; }
-        .gate-reasons, .gate-warnings { margin: 0; padding-left: 18px; font-size: 8.2pt; }
+        .gate-reasons, .gate-warnings { margin: 0; padding-left: 18px; \
+font-size: 8.2pt; }
         .gate-warnings { margin-top: 5px; color: #6B5205; }
         .gate-chained { margin: 6px 0 0 0; font-size: 8.2pt; color: #7A241D; }
         /* Cross-references. Muted on purpose: an unconfirmed pairing must not
            compete visually with a confirmed chain. */
-        .related-findings { margin: 4px 0 0 0; padding-left: 18px; font-size: 8.2pt; }
+        .related-findings { margin: 4px 0 0 0; padding-left: 18px; font-size: \
+8.2pt; }
         .related-findings li { margin-bottom: 4px; }
-        .related-loc { color: #5F6368; font-family: monospace; font-size: 7.8pt; }
+        .related-loc { color: #5F6368; font-family: monospace; font-size: \
+7.8pt; }
         .related-reason { color: #5F6368; font-style: italic; }
         /* An incomplete scan says so before anything else on the page. */
         .callout.coverage { background: #FFF4E5; color: #7A4A00; }
@@ -651,7 +747,8 @@ class ComprehensiveHTMLBuilder:
 
         .references { margin: 4px 0 0 0; padding-left: 16px; }
         .references li { font-size: 8.3pt; color: #3A404A; margin: 2px 0; }
-        .references a { color: #5B7C99; text-decoration: none; word-break: break-all; }
+        .references a { color: #5B7C99; text-decoration: none; word-break: \
+break-all; }
 
         /* --- Footer --- */
         .report-footer {
@@ -666,14 +763,21 @@ class ComprehensiveHTMLBuilder:
         .report-footer a { color: #5B7C99; text-decoration: none; }
 
         @media print {
-            .section, .vuln-item, .stat-cards, .notice-card { page-break-inside: avoid; }
+            .section, .vuln-item, .stat-cards, .notice-card { \
+page-break-inside: avoid; }
         }
         """.replace("__APP_NAME__", APP_NAME) + SYNTAX_CSS
 
-    def _build_report_header(self, detection_result: DetectionResult, vulnerabilities: List[Dict], is_unsupported: bool) -> str:
+    def _build_report_header(
+        self,
+        detection_result: DetectionResult,
+        vulnerabilities: List[Dict],
+        is_unsupported: bool,
+    ) -> str:
         """
         Purpose:
-            Build the report banner: what was analysed, when, and the headline score.
+            Build the report banner: what was analysed, when, and the headline
+            score.
 
         Parameters:
             detection_result: Detection output.
@@ -691,17 +795,27 @@ class ComprehensiveHTMLBuilder:
         if not is_unsupported:
             for severity in SEVERITY_ORDER:
                 chips_html += (
-                    f'<span class="chip"><span class="dot {severity}"></span>'
-                    f'<span class="chip-count">{counts[severity]}</span> {SEVERITY_LABELS[severity]}</span>'
+                    '<span class="chip"><span class="dot'
+                    f' {severity}"></span><span'
+                    f' class="chip-count">{counts[severity]}</span>'
+                    f' {SEVERITY_LABELS[severity]}</span>'
                 )
 
         package_name = "Unknown"
         version_name = "Unknown"
 
         if detection_result.basic_info:
-            app_name = getattr(detection_result.basic_info, 'app_name', None) or self._target_basename(detection_result.target_path)
-            package_name = getattr(detection_result.basic_info, 'package_name', None) or "Unknown"
-            version_name = getattr(detection_result.basic_info, 'version_name', None) or "Unknown"
+            app_name = getattr(
+                detection_result.basic_info, 'app_name', None
+            ) or self._target_basename(detection_result.target_path)
+            package_name = (
+                getattr(detection_result.basic_info, 'package_name', None)
+                or "Unknown"
+            )
+            version_name = (
+                getattr(detection_result.basic_info, 'version_name', None)
+                or "Unknown"
+            )
         else:
             app_name = self._target_basename(detection_result.target_path)
 
@@ -709,11 +823,15 @@ class ComprehensiveHTMLBuilder:
         <div class="report-header">
             <p class="brand">{APP_NAME}</p>
             <div class="severity-chips">{chips_html}</div>
-            <p class="tagline">Static application security analysis for Android &amp; iOS apps -
-                surfacing insecure code paths, unsafe configuration, and hardening gaps
+            <p class="tagline">Static application security analysis for \
+Android &amp; iOS apps -
+                surfacing insecure code paths, unsafe configuration, and \
+hardening gaps
                 before they reach production.</p>
             <h1 class="app-title">{_e(app_name)}</h1>
-            <p class="app-id-line">App ID <strong>{_e(package_name)}</strong><span class="sep">|</span>Version <strong>{_e(version_name)}</strong></p>
+            <p class="app-id-line">App ID \
+<strong>{_e(package_name)}</strong><span class="sep">|</span>Version \
+<strong>{_e(version_name)}</strong></p>
         </div>"""
 
     def _target_basename(self, target_path: Optional[str]) -> str:
@@ -728,13 +846,16 @@ class ComprehensiveHTMLBuilder:
             The basename, or a placeholder.
 
         Implementation notes:
-            Trailing separators are stripped first, so a directory target yields its own name rather than an empty string.
+            Trailing separators are stripped first, so a directory target
+            yields its own name rather than an empty string.
         """
         if not target_path:
             return "Unknown application"
         return os.path.basename(target_path.rstrip('/')) or target_path
 
-    def _count_by_severity(self, vulnerabilities: List[Dict]) -> Dict[str, int]:
+    def _count_by_severity(
+        self, vulnerabilities: List[Dict]
+    ) -> Dict[str, int]:
         """
         Purpose:
             Count findings per severity.
@@ -746,7 +867,10 @@ class ComprehensiveHTMLBuilder:
             A count for every severity, including zeros.
 
         Implementation notes:
-            Every severity is present even at zero, so the statistics section renders a complete row rather than omitting the levels with no findings -- which would make a clean result look like a partial one.
+            Every severity is present even at zero, so the statistics section
+            renders a complete row rather than omitting the levels with no
+            findings -- which would make a clean result look like a partial
+            one.
         """
         counts = {s: 0 for s in SEVERITY_ORDER}
         for vuln in vulnerabilities:
@@ -765,17 +889,29 @@ class ComprehensiveHTMLBuilder:
             The notice HTML, empty when coverage was complete.
 
         Implementation notes:
-            This is the most important caveat in the report. An analysis that stopped early produces fewer findings, and without this notice that reads as a safer app rather than a shorter scan. The notice states which part is still trustworthy -- the deterministic scanners ran to completion -- so the reader can calibrate rather than discarding the whole report.
+            This is the most important caveat in the report. An analysis that
+            stopped early produces fewer findings, and without this notice that
+            reads as a safer app rather than a shorter scan. The notice states
+            which part is still trustworthy -- the deterministic scanners ran
+            to completion -- so the reader can calibrate rather than discarding
+            the whole report.
         """
         coverage = (analyzer_results or {}).get('agent_coverage') or {}
         if not coverage or coverage.get('complete', True):
             return ''
-        reason = _html.escape(str(coverage.get('degraded_reason') or
-                                  'the AI phase did not finish'))
+        reason = _html.escape(
+            str(
+                coverage.get('degraded_reason')
+                or 'the AI phase did not finish'
+            )
+        )
         incomplete = coverage.get('regions_incomplete', 0)
         total = coverage.get('regions_total', 0)
-        scope = (f'{incomplete} of {total} code regions were not fully examined'
-                 if total else 'part of the code was not fully examined')
+        scope = (
+            f'{incomplete} of {total} code regions were not fully examined'
+            if total
+            else 'part of the code was not fully examined'
+        )
         return f"""
         <div class="section">
             <div class="callout coverage">
@@ -798,7 +934,9 @@ class ComprehensiveHTMLBuilder:
             The notice HTML, empty when everything was resolved.
 
         Implementation notes:
-            Findings whose source could not be found are downgraded rather than dropped, so they appear in the report with a weaker verdict. This notice explains why several findings look under-evidenced.
+            Findings whose source could not be found are downgraded rather than
+            dropped, so they appear in the report with a weaker verdict. This
+            notice explains why several findings look under-evidenced.
         """
         coverage = (analyzer_results or {}).get('agent_coverage') or {}
         scope = coverage.get('scope') or {}
@@ -808,24 +946,29 @@ class ComprehensiveHTMLBuilder:
             return ''
 
         points = [
-            f'<li><strong>{missing} of {checked}</strong> app classes have no file in '
-            'the decompiled output, so their source could not be reviewed. They remain '
-            'in the call graph - their callers and callees are still correct - but no '
-            'one could read them.</li>']
+            f'<li><strong>{missing} of {checked}</strong> app classes have no'
+            ' file in the decompiled output, so their source could not be'
+            ' reviewed. They remain in the call graph - their callers and'
+            ' callees are still correct - but no one could read them.</li>'
+        ]
         return f"""
         <div class="section">
             <div class="callout coverage">
                 <span class="callout-label">Incomplete source</span>
-                <p>The app\'s own code was mapped from the DEX, but part of it was not
+                <p>The app\'s own code was mapped from the DEX, but part of \
+it was not
                    readable in the decompiled tree:</p>
                 <ul>{''.join(points)}</ul>
             </div>
         </div>"""
 
-    def _build_limitation_notice(self, analyzer_results: Optional[Dict]) -> str:
+    def _build_limitation_notice(
+        self, analyzer_results: Optional[Dict]
+    ) -> str:
         """
         Purpose:
-            Warn the reader when part of the app could only be read in reduced form.
+            Warn the reader when part of the app could only be read in reduced
+            form.
 
         Parameters:
             analyzer_results: Per-analyzer detail, carrying the limitation.
@@ -834,9 +977,14 @@ class ComprehensiveHTMLBuilder:
             The notice HTML, empty when there is no limitation.
 
         Implementation notes:
-            A Flutter build Blutter cannot disassemble is analysed from its strings, platform layer and native libraries; the findings are real, but the Dart program logic was never read, so their absence there says nothing about it.
+            A Flutter build Blutter cannot disassemble is analysed from its
+            strings, platform layer and native libraries; the findings are
+            real, but the Dart program logic was never read, so their absence
+            there says nothing about it.
         """
-        limitation = str((analyzer_results or {}).get('limitation') or '').strip()
+        limitation = str(
+            (analyzer_results or {}).get('limitation') or ''
+        ).strip()
         if not limitation:
             return ''
         return f"""
@@ -858,14 +1006,17 @@ class ComprehensiveHTMLBuilder:
         Returns:
             The notice HTML.
         """
-        reason = str(analyzer_results.get('error') or 'The analyzer gave no reason.')
+        reason = str(
+            analyzer_results.get('error') or 'The analyzer gave no reason.'
+        )
         return f"""
         <div class="section">
             <h2>Vulnerability Analysis</h2>
             <div class="notice-card">
                 <h3>The analysis did not run</h3>
                 <p>{_html.escape(reason)}</p>
-                <p>No findings are listed because the app's code was not analysed, not because
+                <p>No findings are listed because the app's code was not \
+analysed, not because
                     it is free of issues.</p>
             </div>
         </div>"""
@@ -873,7 +1024,8 @@ class ComprehensiveHTMLBuilder:
     def _build_unsupported_notice(self, analyzer_results: Dict) -> str:
         """
         Purpose:
-            Explain that the app's framework is not one this tool analyses deeply.
+            Explain that the app's framework is not one this tool analyses
+            deeply.
 
         Parameters:
             analyzer_results: Per-analyzer detail.
@@ -882,18 +1034,28 @@ class ComprehensiveHTMLBuilder:
             The notice HTML.
 
         Implementation notes:
-            Without this, a report on an unsupported framework shows no findings and reads as a clean bill of health, which is the most misleading output this tool could produce. A supported framework whose decompiler is not configured is routed here too, by the same flag, and gets the failure notice with its reason instead: telling the reader its analysis is "under development" would be false.
+            Without this, a report on an unsupported framework shows no
+            findings and reads as a clean bill of health, which is the most
+            misleading output this tool could produce. A supported framework
+            whose decompiler is not configured is routed here too, by the same
+            flag, and gets the failure notice with its reason instead: telling
+            the reader its analysis is "under development" would be false.
         """
         framework_name = analyzer_results.get('framework', 'this framework')
-        if analyzer_results.get('decompilation_status') == 'Tool Not Configured':
+        if (
+            analyzer_results.get('decompilation_status')
+            == 'Tool Not Configured'
+        ):
             return self._build_failed_notice(analyzer_results)
         return f"""
         <div class="section">
             <h2>Vulnerability Analysis</h2>
             <div class="notice-card">
                 <h3>Framework analysis not yet available</h3>
-                <p>The framework <strong>{_e(framework_name)}</strong> was successfully detected.</p>
-                <p>Vulnerability analysis for this framework is currently under development
+                <p>The framework <strong>{_e(framework_name)}</strong> was \
+successfully detected.</p>
+                <p>Vulnerability analysis for this framework is currently \
+under development
                     and will be available in a future release.</p>
             </div>
         </div>"""
@@ -910,7 +1072,9 @@ class ComprehensiveHTMLBuilder:
             The section HTML, empty when there is nothing to show.
 
         Implementation notes:
-            Presented as a distribution rather than a single total, because the shape of a result set matters more than its size: twenty low findings and one critical are not comparable.
+            Presented as a distribution rather than a single total, because the
+            shape of a result set matters more than its size: twenty low
+            findings and one critical are not comparable.
         """
         verbose_print("Building statistics section", self.verbose)
 
@@ -923,8 +1087,10 @@ class ComprehensiveHTMLBuilder:
             return f"""
         <div class="section">
             <h2>Statistics</h2>
-            <p class="status-note">No security vulnerabilities were detected in this analysis.</p>
-            <p class="security-score">Security score: <strong>{security_score:.1f}</strong> / 100</p>
+            <p class="status-note">No security vulnerabilities were detected \
+in this analysis.</p>
+            <p class="security-score">Security score: \
+<strong>{security_score:.1f}</strong> / 100</p>
         </div>"""
 
         cards_html = ""
@@ -933,46 +1099,74 @@ class ComprehensiveHTMLBuilder:
             pct = (count / total * 100) if total else 0
             cards_html += f"""
                 <div class="stat-card">
-                    <div class="stat-card-label sev-text {severity}">{SEVERITY_LABELS[severity]}</div>
-                    <div class="stat-card-desc">{_e(SEVERITY_DESCRIPTIONS[severity])}</div>
-                    <div class="stat-card-pct sev-text {severity}">{pct:.0f}%</div>
-                    <div class="stat-bar-track"><div class="stat-bar-fill dot {severity}" style="width:{pct:.0f}%; background:currentColor;"></div></div>
+                    <div class="stat-card-label sev-text \
+{severity}">{SEVERITY_LABELS[severity]}</div>
+                    <div \
+class="stat-card-desc">{_e(SEVERITY_DESCRIPTIONS[severity])}</div>
+                    <div class="stat-card-pct sev-text \
+{severity}">{pct:.0f}%</div>
+                    <div class="stat-bar-track"><div class="stat-bar-fill dot \
+{severity}" style="width:{pct:.0f}%; background:currentColor;"></div></div>
                 </div>"""
 
         return f"""
         <div class="section">
             <h2>Statistics</h2>
-            <p class="stat-total"><strong>{total}</strong> vulnerabilit{'y' if total == 1 else 'ies'} found</p>
+            <p class="stat-total"><strong>{total}</strong> \
+vulnerabilit{'y' if total == 1 else 'ies'} found</p>
             <div class="stat-cards">{cards_html}
             </div>
-            <p class="security-score">Security score: <strong>{security_score:.1f}</strong> / 100</p>
+            <p class="security-score">Security score: \
+<strong>{security_score:.1f}</strong> / 100</p>
         </div>"""
 
-    def _group_vulnerabilities_by_title(self, vulnerabilities: List[Dict]) -> List[Dict[str, Any]]:
+    def _group_vulnerabilities_by_title(
+        self, vulnerabilities: List[Dict]
+    ) -> List[Dict[str, Any]]:
         """
         Purpose:
-            Group findings by title for the index, keeping the worst severity in each group.
+            Group findings by title for the index, keeping the worst severity
+            in each group.
 
         Parameters:
             vulnerabilities: The findings.
 
         Returns:
-            Groups with title, severity and count, sorted by severity then by count.
+            Groups with title, severity and count, sorted by severity then by
+            count.
 
         Implementation notes:
-            Grouping keeps the index readable for an app with the same issue in fifty files, where an ungrouped list would be unusable. A group takes the highest severity of its members rather than the first or the most common, so a critical instance is never hidden behind a group labelled medium. Sorting by severity, then descending count, then title gives a stable order that is also the order a reader wants -- worst first, most widespread first within that.
+            Grouping keeps the index readable for an app with the same issue in
+            fifty files, where an ungrouped list would be unusable. A group
+            takes the highest severity of its members rather than the first or
+            the most common, so a critical instance is never hidden behind a
+            group labelled medium. Sorting by severity, then descending count,
+            then title gives a stable order that is also the order a reader
+            wants -- worst first, most widespread first within that.
         """
         groups: Dict[str, Dict[str, Any]] = {}
         for vuln in vulnerabilities:
-            title = vuln.get('title') or vuln.get('vulnerability_type') or 'Security Issue'
+            title = (
+                vuln.get('title')
+                or vuln.get('vulnerability_type')
+                or 'Security Issue'
+            )
             severity = _normalize_severity(vuln.get('severity'))
-            group = groups.setdefault(title, {'title': title, 'severity': severity, 'count': 0})
+            group = groups.setdefault(
+                title, {'title': title, 'severity': severity, 'count': 0}
+            )
             group['count'] += 1
             if _SEVERITY_RANK[severity] < _SEVERITY_RANK[group['severity']]:
                 group['severity'] = severity
 
         rows = list(groups.values())
-        rows.sort(key=lambda r: (_SEVERITY_RANK[r['severity']], -r['count'], r['title'].lower()))
+        rows.sort(
+            key=lambda r: (
+                _SEVERITY_RANK[r['severity']],
+                -r['count'],
+                r['title'].lower(),
+            )
+        )
         return rows
 
     def _build_vulnerability_index(self, vulnerabilities: List[Dict]) -> str:
@@ -987,7 +1181,9 @@ class ComprehensiveHTMLBuilder:
             The section HTML, empty when there is nothing to show.
 
         Implementation notes:
-            The empty case renders an explicit statement that nothing was found, rather than an empty table -- which a reader cannot distinguish from a rendering failure.
+            The empty case renders an explicit statement that nothing was
+            found, rather than an empty table -- which a reader cannot
+            distinguish from a rendering failure.
         """
         verbose_print("Building vulnerability index", self.verbose)
 
@@ -1007,7 +1203,8 @@ class ComprehensiveHTMLBuilder:
                     <tr>
                         <td class="num">{i}</td>
                         <td>{_e(row['title'])}</td>
-                        <td><span class="dot {severity}"></span><span class="sev-text {severity}">{SEVERITY_LABELS[severity]}</span></td>
+                        <td><span class="dot {severity}"></span><span \
+class="sev-text {severity}">{SEVERITY_LABELS[severity]}</span></td>
                         <td class="amount">{row['count']}</td>
                     </tr>"""
 
@@ -1030,7 +1227,9 @@ class ComprehensiveHTMLBuilder:
             </div>
         </div>"""
 
-    def _sorted_vulnerabilities(self, vulnerabilities: List[Dict]) -> List[Dict]:
+    def _sorted_vulnerabilities(
+        self, vulnerabilities: List[Dict]
+    ) -> List[Dict]:
         """
         Purpose:
             Order findings for the detail section.
@@ -1042,8 +1241,10 @@ class ComprehensiveHTMLBuilder:
             The findings, worst first.
 
         Implementation notes:
-            Severity leads and title breaks ties, so two runs over the same app produce the same order and the reports can be diffed.
+            Severity leads and title breaks ties, so two runs over the same app
+            produce the same order and the reports can be diffed.
         """
+
         def key(vuln: Dict):
             """
             Purpose:
@@ -1056,11 +1257,14 @@ class ComprehensiveHTMLBuilder:
                 A comparable key of severity rank and lowercased title.
 
             Implementation notes:
-                Title is lowercased so ordering does not depend on capitalisation, which varies between the rule engine and model output.
+                Title is lowercased so ordering does not depend on
+                capitalisation, which varies between the rule engine and model
+                output.
             """
             severity = _normalize_severity(vuln.get('severity'))
             title = vuln.get('title') or vuln.get('vulnerability_type') or ''
             return (_SEVERITY_RANK[severity], title.lower())
+
         return sorted(vulnerabilities, key=key)
 
     def _build_vulnerability_details(self, vulnerabilities: List[Dict]) -> str:
@@ -1079,7 +1283,10 @@ class ComprehensiveHTMLBuilder:
         if not vulnerabilities:
             return ""
 
-        items_html = "".join(self._format_vulnerability_item(v) for v in self._sorted_vulnerabilities(vulnerabilities))
+        items_html = "".join(
+            self._format_vulnerability_item(v)
+            for v in self._sorted_vulnerabilities(vulnerabilities)
+        )
 
         return f"""
         <div class="section">
@@ -1099,34 +1306,49 @@ class ComprehensiveHTMLBuilder:
             The section HTML, empty when there were none.
 
         Implementation notes:
-            These are kept in the report rather than deleted. A reader needs to see what was considered and why it was dismissed -- both to trust the result and to disagree with a dismissal they think is wrong.
+            These are kept in the report rather than deleted. A reader needs to
+            see what was considered and why it was dismissed -- both to trust
+            the result and to disagree with a dismissal they think is wrong.
         """
         if not refuted:
             return ""
 
         items_html = "".join(
             self._format_vulnerability_item(v)
-            for v in self._sorted_vulnerabilities(refuted))
+            for v in self._sorted_vulnerabilities(refuted)
+        )
 
         return f"""
         <div class="section">
             <details class="refuted-section" open>
-                <summary><h2 style="display:inline">Refuted Findings ({len(refuted)})</h2></summary>
-                <p class="status-note">The tool's own evidence gate checked each of these
-                   against the code it cited and found none of the construct the title
-                   claims - before any model was asked to weigh in. Kept here, out of
-                   the counts above, so a fabrication is visible rather than silently
+                <summary><h2 style="display:inline">Refuted Findings \
+({len(refuted)})</h2></summary>
+                <p class="status-note">The tool's own evidence gate checked \
+each of these
+                   against the code it cited and found none of the construct \
+the title
+                   claims - before any model was asked to weigh in. Kept \
+here, out of
+                   the counts above, so a fabrication is visible rather than \
+silently
                    discarded.</p>
                 {items_html}
             </details>
         </div>"""
 
-    def _render_code_table(self, lines: List[str], first_line: int, highlight_start: Optional[int],
-                             highlight_end: Optional[int], filename: str,
-                             lines_html: Optional[List[str]] = None) -> str:
+    def _render_code_table(
+        self,
+        lines: List[str],
+        first_line: int,
+        highlight_start: Optional[int],
+        highlight_end: Optional[int],
+        filename: str,
+        lines_html: Optional[List[str]] = None,
+    ) -> str:
         """
         Purpose:
-            Render source lines as a numbered table with the vulnerable lines highlighted.
+            Render source lines as a numbered table with the vulnerable lines
+            highlighted.
 
         Parameters:
             lines: The source lines.
@@ -1134,34 +1356,57 @@ class ComprehensiveHTMLBuilder:
             highlight_start: First line to highlight, or None.
             highlight_end: Last line to highlight, or None.
             filename: Used to select a syntax lexer.
-            lines_html: Pre-highlighted lines, used when supplied and consistent in length.
+            lines_html: Pre-highlighted lines, used when supplied and
+                consistent in length.
 
         Returns:
             The code block HTML.
 
         Implementation notes:
-            Real line numbers are shown rather than an offset, so a reader can open the file and go straight to the cited line. Pre-highlighted lines are accepted to avoid re-highlighting, but only when their count matches the source lines -- a mismatch would shift every line number in the block, so the block is re-highlighted instead. Empty lines render a non-breaking space so the table row keeps its height and the numbering stays aligned.
+            Real line numbers are shown rather than an offset, so a reader can
+            open the file and go straight to the cited line. Pre-highlighted
+            lines are accepted to avoid re-highlighting, but only when their
+            count matches the source lines -- a mismatch would shift every line
+            number in the block, so the block is re-highlighted instead. Empty
+            lines render a non-breaking space so the table row keeps its height
+            and the numbering stays aligned.
 
         Security considerations:
-            The lines are escaped by the highlighter on both its paths before reaching this table.
+            The lines are escaped by the highlighter on both its paths before
+            reaching this table.
         """
         if not lines:
             return ""
 
-        highlighted = lines_html if lines_html and len(lines_html) == len(lines) else highlight_lines(lines, filename)
+        highlighted = (
+            lines_html
+            if lines_html and len(lines_html) == len(lines)
+            else highlight_lines(lines, filename)
+        )
         rows_html = ""
         for offset, code_html in enumerate(highlighted):
             line_no = first_line + offset
-            is_hl = highlight_start is not None and highlight_end is not None and highlight_start <= line_no <= highlight_end
+            is_hl = (
+                highlight_start is not None
+                and highlight_end is not None
+                and highlight_start <= line_no <= highlight_end
+            )
             row_class = ' class="hl"' if is_hl else ''
-            rows_html += f'<tr{row_class}><td class="ln">{line_no}</td><td class="code">{code_html or "&nbsp;"}</td></tr>'
+            rows_html += (
+                f'<tr{row_class}><td class="ln">{line_no}</td><td'
+                f' class="code">{code_html or "&nbsp;"}</td></tr>'
+            )
 
-        return f"""<div class="code-block"><table class="code-table"><tbody>{rows_html}</tbody></table></div>"""
+        return (
+            '<div class="code-block"><table class="code-table"><tbody>'
+            f"{rows_html}</tbody></table></div>"
+        )
 
     def _format_code_block(self, vuln: Dict) -> str:
         """
         Purpose:
-            Render the code evidence for a finding, from whichever form it carries.
+            Render the code evidence for a finding, from whichever form it
+            carries.
 
         Parameters:
             vuln: The finding.
@@ -1170,7 +1415,11 @@ class ComprehensiveHTMLBuilder:
             The code block HTML, empty when the finding carries no code.
 
         Implementation notes:
-            Structured context is preferred when present, since it carries real line numbers and the surrounding lines that make the cited one intelligible. A bare snippet is the fallback, and its line numbers are derived from the finding's reported line so the numbering is still meaningful rather than starting at one.
+            Structured context is preferred when present, since it carries real
+            line numbers and the surrounding lines that make the cited one
+            intelligible. A bare snippet is the fallback, and its line numbers
+            are derived from the finding's reported line so the numbering is
+            still meaningful rather than starting at one.
         """
         filename = vuln.get('file', '')
         context = vuln.get('code_context')
@@ -1213,7 +1462,9 @@ class ComprehensiveHTMLBuilder:
             The URL, or None when no number could be found.
 
         Implementation notes:
-            The number is extracted by pattern rather than by stripping a prefix, because the identifier arrives in several spellings from the taxonomy and from model output.
+            The number is extracted by pattern rather than by stripping a
+            prefix, because the identifier arrives in several spellings from
+            the taxonomy and from model output.
         """
         if not cwe:
             return None
@@ -1225,7 +1476,8 @@ class ComprehensiveHTMLBuilder:
     def _format_vulnerability_item(self, vuln: Dict) -> str:
         """
         Purpose:
-            Render one finding in full: its severity, location, description, evidence, verdict and remediation.
+            Render one finding in full: its severity, location, description,
+            evidence, verdict and remediation.
 
         Parameters:
             vuln: The finding.
@@ -1234,12 +1486,21 @@ class ComprehensiveHTMLBuilder:
             The finding HTML.
 
         Implementation notes:
-            The CVSS pill is the base score of the vector the finding was reported with. Validation can lower the severity below that score's band -- a class ceiling, a development-host cap, a demotion to Informational -- so when the two disagree the pill says the score is the reported one; a bare "CVSS 9.1" beside a Low badge read as a contradiction.
+            The CVSS pill is the base score of the vector the finding was
+            reported with. Validation can lower the severity below that score's
+            band -- a class ceiling, a development-host cap, a demotion to
+            Informational -- so when the two disagree the pill says the score
+            is the reported one; a bare "CVSS 9.1" beside a Low badge read as a
+            contradiction.
 
         Security considerations:
-            Every field is escaped. This is where the largest amount of attacker-influenced text -- titles, paths, descriptions and code -- enters the document.
+            Every field is escaped. This is where the largest amount of
+            attacker-influenced text -- titles, paths, descriptions and code --
+            enters the document.
         """
-        title = _e(vuln.get('title', vuln.get('vulnerability_type', 'Security Issue')))
+        title = _e(
+            vuln.get('title', vuln.get('vulnerability_type', 'Security Issue'))
+        )
         description = _e(vuln.get('description', 'No description available'))
         severity = _normalize_severity(vuln.get('severity'))
         file_path = _e(vuln.get('file', 'Unknown file'))
@@ -1255,39 +1516,63 @@ class ComprehensiveHTMLBuilder:
             cvss_pill_html = ''
         elif _normalize_severity(severity_from_score(cvss_score)) != severity:
             cvss_pill_html = (
-                f'<span class="cvss-pill" title="The base score of the vector as reported; '
-                f'validation set the severity to {_e(severity)}">CVSS {cvss_score:.1f} as reported</span>')
+                '<span class="cvss-pill" title="The base score of the vector'
+                ' as reported; validation set the severity to'
+                f' {_e(severity)}">CVSS {cvss_score:.1f} as reported</span>'
+            )
         else:
-            cvss_pill_html = f'<span class="cvss-pill">CVSS {cvss_score:.1f}</span>'
+            cvss_pill_html = (
+                f'<span class="cvss-pill">CVSS {cvss_score:.1f}</span>'
+            )
         cvss_vector_html = (
-            f'<div class="cvss-vector">{_e(cvss_vector)}</div>' if cvss_vector else ''
+            f'<div class="cvss-vector">{_e(cvss_vector)}</div>'
+            if cvss_vector
+            else ''
         )
 
-        found_in = f'<p class="found-in">Found in the file <code>{file_path}</code></p>' if file_path else ''
+        found_in = (
+            '<p class="found-in">Found in the file'
+            f' <code>{file_path}</code></p>'
+            if file_path
+            else ''
+        )
         code_block = self._format_code_block(vuln)
 
-        dyn_pill_html, dyn_callout_html = self._format_dynamic_verification(vuln)
+        dyn_pill_html, dyn_callout_html = self._format_dynamic_verification(
+            vuln
+        )
 
         impact_html = (
-            f'<div class="callout impact"><span class="callout-label">Impact</span>{impact}</div>'
-            if impact else ''
+            '<div class="callout impact"><span'
+            f' class="callout-label">Impact</span>{impact}</div>'
+            if impact
+            else ''
         )
         exploitation_html = (
-            f'<div class="callout exploitation"><span class="callout-label">Exploitation</span>{exploitation}</div>'
-            if exploitation else ''
+            '<div class="callout exploitation"><span'
+            f' class="callout-label">Exploitation</span>{exploitation}</div>'
+            if exploitation
+            else ''
         )
         recommendation_html = (
-            f'<h4>Remediation</h4><p>{recommendation}</p>' if recommendation else ''
+            f'<h4>Remediation</h4><p>{recommendation}</p>'
+            if recommendation
+            else ''
         )
 
         cwe_link = self._cwe_link(cwe)
         references_items = ""
         if cwe_link:
-            references_items += f'<li>CWE: <a href="{cwe_link}">{_e(cwe)}</a></li>'
+            references_items += (
+                f'<li>CWE: <a href="{cwe_link}">{_e(cwe)}</a></li>'
+            )
         if owasp_mobile:
             references_items += f'<li>OWASP Mobile: {owasp_mobile}</li>'
         references_html = (
-            f'<h4>References</h4><ul class="references">{references_items}</ul>' if references_items else ''
+            '<h4>References</h4><ul'
+            f' class="references">{references_items}</ul>'
+            if references_items
+            else ''
         )
 
         chain_pill_html, chain_html = self._format_chain(vuln)
@@ -1297,7 +1582,9 @@ class ComprehensiveHTMLBuilder:
         return f"""
             <div class="vuln-item {severity}">
                 <div class="vuln-item-head">
-                    <span class="dot {severity}"></span><span class="vuln-item-title">{title}</span>{cvss_pill_html}{chain_pill_html}{dyn_pill_html}
+                    <span class="dot {severity}"></span><span \
+class="vuln-item-title">{title}</span>\
+{cvss_pill_html}{chain_pill_html}{dyn_pill_html}
                 </div>
                 {cvss_vector_html}
                 {found_in}
@@ -1326,7 +1613,8 @@ class ComprehensiveHTMLBuilder:
             The related-findings HTML, empty when there are none.
 
         Implementation notes:
-            Confirmed relationships are distinguished from candidates, so a reader can tell a verified chain partner from a proximity hint.
+            Confirmed relationships are distinguished from candidates, so a
+            reader can tell a verified chain partner from a proximity hint.
         """
         related = vuln.get('related_findings')
         if not isinstance(related, list) or not related:
@@ -1343,12 +1631,20 @@ class ComprehensiveHTMLBuilder:
             locus = f'{where}:{line}' if where and line else where
             rows.append(
                 f'<li><strong>{label}</strong>'
-                + (f' <span class="related-loc">{locus}</span>' if locus else '')
-                + f'<br><span class="related-reason">{reason}</span></li>')
+                + (
+                    f' <span class="related-loc">{locus}</span>'
+                    if locus
+                    else ''
+                )
+                + f'<br><span class="related-reason">{reason}</span></li>'
+            )
         if not rows:
             return ''
-        return ('<h4>Related findings</h4>'
-                '<ul class="related-findings">' + ''.join(rows) + '</ul>')
+        return (
+            '<h4>Related findings</h4><ul class="related-findings">'
+            + ''.join(rows)
+            + '</ul>'
+        )
 
     def _format_chain(self, vuln: Dict) -> "tuple[str, str]":
         """
@@ -1362,7 +1658,9 @@ class ComprehensiveHTMLBuilder:
             A pair of HTML fragments for the chain's parts of the item.
 
         Implementation notes:
-            The attack path is rendered as numbered steps, because the value of a chain finding is that a reader can follow the route through their own code rather than take the conclusion on trust.
+            The attack path is rendered as numbered steps, because the value of
+            a chain finding is that a reader can follow the route through their
+            own code rather than take the conclusion on trust.
         """
         chain = vuln.get('chain')
         if not isinstance(chain, dict):
@@ -1370,21 +1668,30 @@ class ComprehensiveHTMLBuilder:
 
         pill = '<span class="chain-pill">Exploit Chain</span>'
         parts = []
-        components = [c for c in (chain.get('components') or []) if c]
+        components = [c for c in chain.get('components') or [] if c]
         if components:
             joined = _e(" + ".join(str(c) for c in components))
             parts.append(f'<p class="chain-components">Combines: {joined}</p>')
-        flow = [str(step) for step in (chain.get('flow') or []) if str(step).strip()]
+        flow = [
+            str(step) for step in chain.get('flow') or [] if str(step).strip()
+        ]
         if flow:
             steps = "".join(f'<li>{_e(step)}</li>' for step in flow)
             parts.append(f'<ol class="chain-flow">{steps}</ol>')
         if not parts:
             return pill, ''
 
-        label = "Exploit chain" + (" - high priority" if chain.get('priority') else "")
+        label = "Exploit chain" + (
+            " - high priority" if chain.get('priority') else ""
+        )
         body = "".join(parts)
-        return pill, (f'<div class="callout chain">'
-                      f'<span class="callout-label">{label}</span>{body}</div>')
+        return (
+            pill,
+            (
+                '<div class="callout chain"><span'
+                f' class="callout-label">{label}</span>{body}</div>'
+            ),
+        )
 
     def _format_gate_result(self, vuln: Dict) -> str:
         """
@@ -1398,15 +1705,20 @@ class ComprehensiveHTMLBuilder:
             The verdict HTML, empty when there is nothing to show.
 
         Implementation notes:
-            Showing the reasons is what makes the report auditable. A downgraded or refuted finding with no explanation is indistinguishable from an arbitrary one, and a reader who disagrees needs to see the argument to overrule it.
+            Showing the reasons is what makes the report auditable. A
+            downgraded or refuted finding with no explanation is
+            indistinguishable from an arbitrary one, and a reader who disagrees
+            needs to see the argument to overrule it.
         """
         gate = vuln.get('gate_result')
         if not isinstance(gate, dict):
             return ''
 
         verdict = str(gate.get('verdict') or 'PASS')
-        reasons = [str(r) for r in (gate.get('reasons') or []) if str(r).strip()]
-        warnings = [str(w) for w in (gate.get('warnings') or []) if str(w).strip()]
+        reasons = [str(r) for r in gate.get('reasons') or [] if str(r).strip()]
+        warnings = [
+            str(w) for w in gate.get('warnings') or [] if str(w).strip()
+        ]
         if verdict == 'PASS' and not reasons and not warnings:
             return ''
 
@@ -1418,7 +1730,10 @@ class ComprehensiveHTMLBuilder:
         }
         label = labels.get(verdict, 'Review notes')
         if verdict == 'FALSE_POSITIVE' and gate.get('mechanically_refuted'):
-            label = 'Refuted mechanically - the cited code does not contain the claimed construct'
+            label = (
+                'Refuted mechanically - the cited code does not contain the'
+                ' claimed construct'
+            )
 
         original = str(gate.get('original_severity') or '')
         final = str(gate.get('final_severity') or '')
@@ -1430,19 +1745,32 @@ class ComprehensiveHTMLBuilder:
 
         body = ''
         if reasons:
-            body += '<ul class="gate-reasons">' + "".join(
-                f'<li>{_e(r)}</li>' for r in reasons) + '</ul>'
+            body += (
+                '<ul class="gate-reasons">'
+                + "".join(f'<li>{_e(r)}</li>' for r in reasons)
+                + '</ul>'
+            )
         if warnings:
-            body += '<ul class="gate-warnings">' + "".join(
-                f'<li>{_e(w)}</li>' for w in warnings) + '</ul>'
+            body += (
+                '<ul class="gate-warnings">'
+                + "".join(f'<li>{_e(w)}</li>' for w in warnings)
+                + '</ul>'
+            )
 
-        chained = [str(c) for c in (vuln.get('chained_into') or []) if str(c).strip()]
+        chained = [
+            str(c) for c in vuln.get('chained_into') or [] if str(c).strip()
+        ]
         if chained:
-            body += (f'<p class="gate-chained">Confirmed as part of exploit chain '
-                     f'{_e(", ".join(chained))} - see that finding for the full path.</p>')
+            body += (
+                '<p class="gate-chained">Confirmed as part of exploit chain'
+                f' {_e(", ".join(chained))} - see that finding for the full'
+                ' path.</p>'
+            )
 
-        return (f'<div class="callout gate"><span class="callout-label">{label}</span>'
-                f'{body}</div>')
+        return (
+            '<div class="callout gate"><span'
+            f' class="callout-label">{label}</span>{body}</div>'
+        )
 
     def _format_dynamic_verification(self, vuln: Dict) -> "tuple[str, str]":
         """
@@ -1456,7 +1784,12 @@ class ComprehensiveHTMLBuilder:
             A pair of HTML fragments for the verification parts of the item.
 
         Implementation notes:
-            A runtime verdict is shown distinctly from the static verdict, because a finding confirmed on a real device is a materially stronger claim and a reader should be able to see which is which. Findings marked not verified carry their reason, so an unverified finding reads as unexamined rather than as disproved; a refuted one shows what the device did that disproved it.
+            A runtime verdict is shown distinctly from the static verdict,
+            because a finding confirmed on a real device is a materially
+            stronger claim and a reader should be able to see which is which.
+            Findings marked not verified carry their reason, so an unverified
+            finding reads as unexamined rather than as disproved; a refuted one
+            shows what the device did that disproved it.
         """
         dv = vuln.get('dynamic_verification')
         if not isinstance(dv, dict) or not dv.get('status'):
@@ -1467,9 +1800,11 @@ class ComprehensiveHTMLBuilder:
             pill = '<span class="dyn-pill verified">Dynamic Verified</span>'
             evidence = _e(dv.get('evidence', ''))
             callout = (
-                f'<div class="callout dyn-verified">'
-                f'<span class="callout-label">Dynamic Verification - Verified</span>{evidence}</div>'
-                if evidence else ''
+                '<div class="callout dyn-verified"><span'
+                ' class="callout-label">Dynamic Verification -'
+                f' Verified</span>{evidence}</div>'
+                if evidence
+                else ''
             )
             return pill, callout
 
@@ -1477,26 +1812,40 @@ class ComprehensiveHTMLBuilder:
             pill = '<span class="dyn-pill unverified">Dynamic Refuted</span>'
             evidence = _e(dv.get('evidence', ''))
             callout = (
-                f'<div class="callout dyn-unverified">'
-                f'<span class="callout-label">Dynamic Verification - Refuted on the device</span>{evidence}</div>'
-                if evidence else ''
+                '<div class="callout dyn-unverified"><span'
+                ' class="callout-label">Dynamic Verification - Refuted on the'
+                f' device</span>{evidence}</div>'
+                if evidence
+                else ''
             )
             return pill, callout
 
-        label = 'Dynamic - Not Run' if status == 'not_attempted' else 'Dynamic - Unverified'
-        pill_cls = 'notattempted' if status == 'not_attempted' else 'unverified'
+        label = (
+            'Dynamic - Not Run'
+            if status == 'not_attempted'
+            else 'Dynamic - Unverified'
+        )
+        pill_cls = (
+            'notattempted' if status == 'not_attempted' else 'unverified'
+        )
         pill = f'<span class="dyn-pill {pill_cls}">{label}</span>'
         reason = _e(dv.get('reason', ''))
-        heading = "Why dynamic verification didn't run" if status == 'not_attempted' \
+        heading = (
+            "Why dynamic verification didn't run"
+            if status == 'not_attempted'
             else 'Why dynamic verification could not confirm this'
+        )
         callout = (
-            f'<div class="callout dyn-unverified">'
-            f'<span class="callout-label">{heading}</span>{reason}</div>'
-            if reason else ''
+            '<div class="callout dyn-unverified"><span'
+            f' class="callout-label">{heading}</span>{reason}</div>'
+            if reason
+            else ''
         )
         return pill, callout
 
-    def _build_app_info_section(self, detection_result: DetectionResult) -> str:
+    def _build_app_info_section(
+        self, detection_result: DetectionResult
+    ) -> str:
         """
         Purpose:
             Build the application information section.
@@ -1515,7 +1864,10 @@ class ComprehensiveHTMLBuilder:
             html += self._build_basic_info_grid(detection_result)
             html += self._build_components_section(detection_result)
         else:
-            html += '<p class="status-note">No application information available</p>'
+            html += (
+                '<p class="status-note">No application information'
+                ' available</p>'
+            )
 
         html += "</div>"
         return html
@@ -1523,7 +1875,8 @@ class ComprehensiveHTMLBuilder:
     def _build_basic_info_grid(self, detection_result: DetectionResult) -> str:
         """
         Purpose:
-            Build the grid of the app's declared identity, versions and SDK levels.
+            Build the grid of the app's declared identity, versions and SDK
+            levels.
 
         Parameters:
             detection_result: Detection output.
@@ -1532,7 +1885,9 @@ class ComprehensiveHTMLBuilder:
             The grid HTML.
 
         Implementation notes:
-            The target SDK is shown because several findings' severity depends on it; a reader checking a platform-default caveat needs the number in the same document.
+            The target SDK is shown because several findings' severity depends
+            on it; a reader checking a platform-default caveat needs the number
+            in the same document.
         """
         basic_info = detection_result.basic_info
 
@@ -1558,13 +1913,16 @@ class ComprehensiveHTMLBuilder:
             return ""
 
         rows_html = "".join(
-            f'<div class="info-row"><div class="info-label">{_e(label)}</div>'
-            f'<div class="info-value">{_e(value)}</div></div>'
+            '<div class="info-row"><div'
+            f' class="info-label">{_e(label)}</div><div'
+            f' class="info-value">{_e(value)}</div></div>'
             for label, value in rows
         )
         return f'<div class="info-grid">{rows_html}</div>'
 
-    def _build_components_section(self, detection_result: DetectionResult) -> str:
+    def _build_components_section(
+        self, detection_result: DetectionResult
+    ) -> str:
         """
         Purpose:
             Build the declared components section.
@@ -1576,7 +1934,8 @@ class ComprehensiveHTMLBuilder:
             The section HTML, empty when the app declares none.
 
         Security considerations:
-            Component class names come from the manifest and are escaped before display.
+            Component class names come from the manifest and are escaped before
+            display.
         """
         basic_info = detection_result.basic_info
 
@@ -1591,7 +1950,10 @@ class ComprehensiveHTMLBuilder:
         if total_components == 0:
             return ""
 
-        html = f'<div class="component-block"><h3>Android Components ({total_components} total)</h3>'
+        html = (
+            '<div class="component-block"><h3>Android Components'
+            f' ({total_components} total)</h3>'
+        )
         for label, items in groups:
             if not items:
                 continue
@@ -1602,7 +1964,9 @@ class ComprehensiveHTMLBuilder:
         html += '</div>'
         return html
 
-    def _dedupe_frameworks(self, detection_result: DetectionResult) -> List[Dict[str, Any]]:
+    def _dedupe_frameworks(
+        self, detection_result: DetectionResult
+    ) -> List[Dict[str, Any]]:
         """
         Purpose:
             Collapse repeated framework detections for display.
@@ -1614,13 +1978,20 @@ class ComprehensiveHTMLBuilder:
             The distinct frameworks with their confidences.
 
         Implementation notes:
-            Several detectors report the same framework, so an ungrouped list would show it two or three times with different confidences and suggest an ambiguity that does not exist.
+            Several detectors report the same framework, so an ungrouped list
+            would show it two or three times with different confidences and
+            suggest an ambiguity that does not exist.
         """
-        if not detection_result.framework_results or not detection_result.framework_results.detected_frameworks:
+        if (
+            not detection_result.framework_results
+            or not detection_result.framework_results.detected_frameworks
+        ):
             return []
 
         by_name: Dict[str, Dict[str, Any]] = {}
-        for framework in detection_result.framework_results.detected_frameworks:
+        for (
+            framework
+        ) in detection_result.framework_results.detected_frameworks:
             if isinstance(framework, dict):
                 name = framework.get('framework', 'Unknown')
                 confidence = framework.get('confidence', 0)
@@ -1630,12 +2001,19 @@ class ComprehensiveHTMLBuilder:
             if name not in by_name or confidence > by_name[name]['confidence']:
                 by_name[name] = {'framework': name, 'confidence': confidence}
 
-        return sorted(by_name.values(), key=lambda x: x['confidence'], reverse=True)
+        return sorted(
+            by_name.values(), key=lambda x: x['confidence'], reverse=True
+        )
 
-    def _build_analysis_details_section(self, detection_result: DetectionResult, analyzer_results: Optional[Dict]) -> str:
+    def _build_analysis_details_section(
+        self,
+        detection_result: DetectionResult,
+        analyzer_results: Optional[Dict],
+    ) -> str:
         """
         Purpose:
-            Describe what the analysis actually did -- which analyzers ran, over what, and with what coverage.
+            Describe what the analysis actually did -- which analyzers ran,
+            over what, and with what coverage.
 
         Parameters:
             detection_result: Detection output.
@@ -1645,12 +2023,20 @@ class ComprehensiveHTMLBuilder:
             The section HTML.
 
         Implementation notes:
-            This is what lets a reader judge the report's weight. A result set means something different depending on whether the AI pass ran, whether the source resolved, and which analyzers applied, and stating it explicitly is what separates a security report from a list of assertions.
+            This is what lets a reader judge the report's weight. A result set
+            means something different depending on whether the AI pass ran,
+            whether the source resolved, and which analyzers applied, and
+            stating it explicitly is what separates a security report from a
+            list of assertions.
         """
         verbose_print("Building analysis details section", self.verbose)
 
         frameworks = self._dedupe_frameworks(detection_result)
-        primary = detection_result.framework_results.get_primary_framework_name() if detection_result.framework_results else "Unknown"
+        primary = (
+            detection_result.framework_results.get_primary_framework_name()
+            if detection_result.framework_results
+            else "Unknown"
+        )
 
         rows = []
         if detection_result.framework_results:
@@ -1658,16 +2044,24 @@ class ComprehensiveHTMLBuilder:
             rows.append(("Frameworks Detected", len(frameworks)))
         if analyzer_results:
             if 'analysis_time' in analyzer_results:
-                rows.append(("Analysis Time", f"{analyzer_results['analysis_time']:.2f}s"))
+                rows.append(
+                    (
+                        "Analysis Time",
+                        f"{analyzer_results['analysis_time']:.2f}s",
+                    )
+                )
             if 'files_analyzed' in analyzer_results:
-                rows.append(("Files Analyzed", analyzer_results['files_analyzed']))
+                rows.append(
+                    ("Files Analyzed", analyzer_results['files_analyzed'])
+                )
 
         if not rows and not frameworks:
             return ""
 
         rows_html = "".join(
-            f'<div class="info-row"><div class="info-label">{_e(label)}</div>'
-            f'<div class="info-value">{_e(value)}</div></div>'
+            '<div class="info-row"><div'
+            f' class="info-label">{_e(label)}</div><div'
+            f' class="info-value">{_e(value)}</div></div>'
             for label, value in rows
         )
 
@@ -1675,7 +2069,11 @@ class ComprehensiveHTMLBuilder:
         if frameworks:
             badges = "".join(
                 f'<span class="framework-badge">{_e(fw["framework"])}'
-                + (f' <span class="confidence">{fw["confidence"]:.0%}</span>' if fw['confidence'] > 0 else '')
+                + (
+                    f' <span class="confidence">{fw["confidence"]:.0%}</span>'
+                    if fw['confidence'] > 0
+                    else ''
+                )
                 + '</span>'
                 for fw in frameworks
             )
@@ -1697,7 +2095,8 @@ class ComprehensiveHTMLBuilder:
             The footer HTML.
 
         Implementation notes:
-            Carries the tool name, version and timestamp, so a report separated from its scan still states what produced it.
+            Carries the tool name, version and timestamp, so a report separated
+            from its scan still states what produced it.
         """
         timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         return f"""

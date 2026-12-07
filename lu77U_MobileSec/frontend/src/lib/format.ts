@@ -1,16 +1,64 @@
 import type { Severity } from "../api";
 
-export const SEVERITIES: Severity[] = ["critical", "high", "medium", "low", "info"];
+export const SEVERITIES: Severity[] = [
+  "critical",
+  "high",
+  "medium",
+  "low",
+  "info",
+];
 
 export const SEVERITY_META: Record<
   Severity,
-  { label: string; text: string; bg: string; ring: string; dot: string; hex: string }
+  {
+    label: string;
+    text: string;
+    bg: string;
+    ring: string;
+    dot: string;
+    hex: string;
+  }
 > = {
-  critical: { label: "Critical", text: "text-rose-300", bg: "bg-rose-500/10", ring: "ring-rose-500/30", dot: "bg-rose-500", hex: "#f43f5e" },
-  high: { label: "High", text: "text-orange-300", bg: "bg-orange-500/10", ring: "ring-orange-500/30", dot: "bg-orange-500", hex: "#f97316" },
-  medium: { label: "Medium", text: "text-amber-300", bg: "bg-amber-500/10", ring: "ring-amber-500/30", dot: "bg-amber-500", hex: "#f59e0b" },
-  low: { label: "Low", text: "text-emerald-300", bg: "bg-emerald-500/10", ring: "ring-emerald-500/30", dot: "bg-emerald-500", hex: "#10b981" },
-  info: { label: "Info", text: "text-sky-300", bg: "bg-sky-500/10", ring: "ring-sky-500/30", dot: "bg-sky-500", hex: "#38bdf8" },
+  critical: {
+    label: "Critical",
+    text: "text-rose-300",
+    bg: "bg-rose-500/10",
+    ring: "ring-rose-500/30",
+    dot: "bg-rose-500",
+    hex: "#f43f5e",
+  },
+  high: {
+    label: "High",
+    text: "text-orange-300",
+    bg: "bg-orange-500/10",
+    ring: "ring-orange-500/30",
+    dot: "bg-orange-500",
+    hex: "#f97316",
+  },
+  medium: {
+    label: "Medium",
+    text: "text-amber-300",
+    bg: "bg-amber-500/10",
+    ring: "ring-amber-500/30",
+    dot: "bg-amber-500",
+    hex: "#f59e0b",
+  },
+  low: {
+    label: "Low",
+    text: "text-emerald-300",
+    bg: "bg-emerald-500/10",
+    ring: "ring-emerald-500/30",
+    dot: "bg-emerald-500",
+    hex: "#10b981",
+  },
+  info: {
+    label: "Info",
+    text: "text-sky-300",
+    bg: "bg-sky-500/10",
+    ring: "ring-sky-500/30",
+    dot: "bg-sky-500",
+    hex: "#38bdf8",
+  },
 };
 
 export function normalizeSeverity(value?: string): Severity {
@@ -26,7 +74,8 @@ export function formatBytes(bytes?: number): string {
   if (!bytes && bytes !== 0) return "-";
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < 1024 * 1024 * 1024)
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 

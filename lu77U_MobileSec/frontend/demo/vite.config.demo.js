@@ -16,7 +16,10 @@ function projectMeta() {
   const toml = readFileSync(resolve(here, "../../../pyproject.toml"), "utf8");
   const section = (name) => {
     const match = toml.match(
-      new RegExp(`^\\[${name.replace(".", "\\.")}\\]([\\s\\S]*?)(?=^\\[|\\Z)`, "m"),
+      new RegExp(
+        `^\\[${name.replace(".", "\\.")}\\]([\\s\\S]*?)(?=^\\[|\\Z)`,
+        "m",
+      ),
     );
     return match ? match[1] : "";
   };

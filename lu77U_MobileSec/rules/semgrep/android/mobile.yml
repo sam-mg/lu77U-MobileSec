@@ -1,13 +1,16 @@
+---
 # Android rules for lu77U-MobileSec, run against decompiled Java.
 #
 # Deliberately small and high-signal. Every match is handed to the model as
 # something to confirm, so a noisy rule does not merely add a false positive --
-# it spends the verification budget that the real findings need. Broad community
+# it spends the verification budget that the real findings need. Broad
+# community
 # rulesets can be layered on separately by pointing the runner at another rules
 # directory; these are the patterns tied to this project's own vulnerability
 # classes and to chain detection.
 #
-# metadata.vuln_class must be a code from lu77U_MobileSec/validation/taxonomy.py.
+# metadata.vuln_class must be a code from
+# lu77U_MobileSec/validation/taxonomy.py.
 # metadata.chain_tag is what the chain builder pairs on when assembling
 # deep-link-to-WebView chains.
 
@@ -47,8 +50,8 @@ rules:
 
   - id: lu77u.android.webview.universal-file-access
     message: >-
-      setAllowUniversalAccessFromFileURLs(true) lets content loaded from file://
-      read any origin, defeating the same-origin policy.
+      setAllowUniversalAccessFromFileURLs(true) lets content loaded from
+      file:// read any origin, defeating the same-origin policy.
     severity: ERROR
     languages: [java]
     pattern-either:
@@ -62,8 +65,9 @@ rules:
 
   - id: lu77u.android.intent.redirect
     message: >-
-      An Intent is extracted from an incoming Intent and started. Classic intent
-      redirection: an attacker reaches non-exported components through this app.
+      An Intent is extracted from an incoming Intent and started. Classic
+      intent redirection: an attacker reaches non-exported components through
+      this app.
     severity: ERROR
     languages: [java]
     pattern-either:
@@ -87,7 +91,8 @@ rules:
     severity: ERROR
     languages: [java]
     pattern: |
-      public void onReceivedSslError(WebView $V, SslErrorHandler $H, SslError $E) {
+      public void onReceivedSslError(
+          WebView $V, SslErrorHandler $H, SslError $E) {
         ...
         $H.proceed();
         ...
@@ -99,8 +104,8 @@ rules:
 
   - id: lu77u.android.crypto.weak-algorithm
     message: >-
-      A broken or deprecated cryptographic primitive is requested. MD5/SHA-1 are
-      not collision-resistant; DES/RC4 and ECB mode are not confidential.
+      A broken or deprecated cryptographic primitive is requested. MD5/SHA-1
+      are not collision-resistant; DES/RC4 and ECB mode are not confidential.
     severity: WARNING
     languages: [java]
     pattern-either:
@@ -116,8 +121,9 @@ rules:
 
   - id: lu77u.android.pendingintent.mutable-implicit
     message: >-
-      A PendingIntent is created without FLAG_IMMUTABLE. On API < 31 it defaults
-      to mutable, letting another app fill in the blanks and act as this app.
+      A PendingIntent is created without FLAG_IMMUTABLE. On API < 31 it
+      defaults to mutable, letting another app fill in the blanks and act as
+      this app.
     severity: WARNING
     languages: [java]
     pattern-either:

@@ -3,19 +3,39 @@
 Module: lu77U_MobileSec.decompiler.rn_metro
 
 Purpose:
-    Turn a React Native bundle into one readable file per Metro module, sorted into the app's own region and the React Native framework, whatever form the bundle shipped in.
+    Turn a React Native bundle into one readable file per Metro module, sorted
+    into the app's own region and the React Native framework, whatever form the
+    bundle shipped in.
 
 Responsibilities:
-    Read hermes-decomp's per-module extraction, split a plain-JavaScript Metro bundle into its modules and lay the minified code out on readable lines, decide which modules belong to the app, and write the module tree with path containment enforced.
+    Read hermes-decomp's per-module extraction, split a plain-JavaScript Metro
+    bundle into its modules and lay the minified code out on readable lines,
+    decide which modules belong to the app, and write the module tree with path
+    containment enforced.
 
 Dependencies:
     re, pathlib.
 
 Implementation notes:
-    Metro wraps every module the same way whatever the engine -- a factory, a numeric id and a dependency list -- and module 0 is the entry, index.js. Its dependencies are the framework (react-native, whose closure is most of the bundle) and the app's root component. That shape is what lets the app be separated from the framework without source maps or file paths, which release bundles do not carry: the app region is everything the entry's non-framework dependencies reach, minus what react-native reaches. Third-party libraries the app imports (storage, WebView, navigation) land in the app region too, which is intended -- they are reached only because the app uses them. A plain bundle is minified onto a few enormous lines; it is reformatted onto short lines so the agent can page through it and cite a line, and the formatter only ever inserts whitespace, so it can mis-break a line but never change a token.
+    Metro wraps every module the same way whatever the engine -- a factory, a
+    numeric id and a dependency list -- and module 0 is the entry, index.js.
+    Its dependencies are the framework (react-native, whose closure is most of
+    the bundle) and the app's root component. That shape is what lets the app
+    be separated from the framework without source maps or file paths, which
+    release bundles do not carry: the app region is everything the entry's
+    non-framework dependencies reach, minus what react-native reaches.
+    Third-party libraries the app imports (storage, WebView, navigation) land
+    in the app region too, which is intended -- they are reached only because
+    the app uses them. A plain bundle is minified onto a few enormous lines; it
+    is reformatted onto short lines so the agent can page through it and cite a
+    line, and the formatter only ever inserts whitespace, so it can mis-break a
+    line but never change a token.
 
 Security considerations:
-    The bundle is attacker-controlled. Module names come from it and are reduced to safe characters before becoming file names, every write is checked to stay inside the output directory, and nothing recovered is executed.
+    The bundle is attacker-controlled. Module names come from it and are
+    reduced to safe characters before becoming file names, every write is
+    checked to stay inside the output directory, and nothing recovered is
+    executed.
 """
 
 import re
@@ -32,14 +52,32 @@ MAX_MODULES = 50000
 _EXTRACTED_NAME_RE = re.compile(r"^(\d+)_(.*)\.js$")
 _HEADER_ID_RE = re.compile(r"^//\s*Module ID:\s*(\d+)", re.MULTILINE)
 _HEADER_NAME_RE = re.compile(r"^//\s*Name:\s*(.+)$", re.MULTILINE)
-_HEADER_DEPS_RE = re.compile(r"^//\s*Dependencies:\s*\[([\d,\s]*)\]", re.MULTILINE)
+_HEADER_DEPS_RE = re.compile(
+    r"^//\s*Dependencies:\s*\[([\d,\s]*)\]", re.MULTILINE
+)
 _DEFINE_RE = re.compile(r"__d\(\s*function")
-_TAIL_RE = re.compile(r"\}\s*,\s*(\d+)\s*,\s*\[([\d,\s]*)\]\s*(?:,\s*\"([^\"\n]{0,200})\")?\s*\)")
+_TAIL_RE = re.compile(
+    r"\}\s*,\s*(\d+)\s*,\s*\[([\d,\s]*)\]\s*(?:,\s*\"([^\"\n]{0,200})\")?\s*\)"
+)
 _SAFE_RE = re.compile(r"[^A-Za-z0-9_.$-]")
 _FACTORY_PARAMS_RE = re.compile(r"^function\s*\(([^)]*)\)")
 _REGEX_PRECEDERS = set("(,=:[!&|?{};+-*%<>~^")
-_REGEX_KEYWORDS = {"return", "typeof", "case", "do", "else", "in", "of", "new",
-                   "delete", "void", "throw", "instanceof", "yield", "await"}
+_REGEX_KEYWORDS = {
+    "return",
+    "typeof",
+    "case",
+    "do",
+    "else",
+    "in",
+    "of",
+    "new",
+    "delete",
+    "void",
+    "throw",
+    "instanceof",
+    "yield",
+    "await",
+}
 
 
 @dataclass
@@ -50,10 +88,12 @@ class MetroModule:
 
     Attributes:
         id: The module's numeric id.
-        name: The name hermes-decomp recovered, or the verbose name a dev bundle carries; empty when none survived.
+        name: The name hermes-decomp recovered, or the verbose name a dev
+            bundle carries; empty when none survived.
         deps: The ids of the modules it requires, in order.
         code: The module's code, as it will be written.
     """
+
     id: int
     name: str = ""
     deps: List[int] = field(default_factory=list)
@@ -74,6 +114,7 @@ class ModuleTree:
         names: Module id to its recovered name.
         deps: Module id to its dependency ids.
     """
+
     entry: int
     app_ids: Set[int] = field(default_factory=set)
     framework_ids: Set[int] = field(default_factory=set)
@@ -93,7 +134,11 @@ def _parse_ids(text: str) -> List[int]:
     Returns:
         The ids.
     """
-    return [int(part) for part in text.replace(" ", "").split(",") if part.isdigit()]
+    return [
+        int(part)
+        for part in text.replace(" ", "").split(",")
+        if part.isdigit()
+    ]
 
 
 def read_extracted_modules(extract_dir) -> List[MetroModule]:
@@ -108,7 +153,10 @@ def read_extracted_modules(extract_dir) -> List[MetroModule]:
         The modules, by id.
 
     Implementation notes:
-        Each file starts with a comment header giving the module id, the recovered name and the dependency list; the header is authoritative, and the file name is only a fallback for the id when the header is missing.
+        Each file starts with a comment header giving the module id, the
+        recovered name and the dependency list; the header is authoritative,
+        and the file name is only a fallback for the id when the header is
+        missing.
     """
     modules: Dict[int, MetroModule] = {}
     for path in sorted(Path(extract_dir).glob("*.js"))[:MAX_MODULES]:
@@ -127,12 +175,19 @@ def read_extracted_modules(extract_dir) -> List[MetroModule]:
             module_id = int(file_match.group(1))
         else:
             continue
-        name = name_match.group(1).strip() if name_match else (file_match.group(2) if file_match else "")
+        name = (
+            name_match.group(1).strip()
+            if name_match
+            else (file_match.group(2) if file_match else "")
+        )
         if name in ("?", "None"):
             name = ""
-        modules[module_id] = MetroModule(id=module_id, name=name,
-                                         deps=_parse_ids(deps_match.group(1)) if deps_match else [],
-                                         code=text)
+        modules[module_id] = MetroModule(
+            id=module_id,
+            name=name,
+            deps=_parse_ids(deps_match.group(1)) if deps_match else [],
+            code=text,
+        )
     return [modules[k] for k in sorted(modules)]
 
 
@@ -151,7 +206,13 @@ def split_plain_bundle(text: str) -> List[MetroModule]:
         O(n) in the bundle size, plus the formatter's linear pass per module.
 
     Implementation notes:
-        Every module definition starts with "__d(function" and ends with "},<id>,[<deps>]" optionally followed by a verbose name, so a module spans from one definition to the next and its id and dependencies are read from the last such tail inside that span -- the last, because the final span also carries the trailing __r() calls that start the app. The Metro runtime prelude defines __d but never calls it with a function literal, so it is not mistaken for a module.
+        Every module definition starts with "__d(function" and ends with
+        "},<id>,[<deps>]" optionally followed by a verbose name, so a module
+        spans from one definition to the next and its id and dependencies are
+        read from the last such tail inside that span -- the last, because the
+        final span also carries the trailing __r() calls that start the app.
+        The Metro runtime prelude defines __d but never calls it with a
+        function literal, so it is not mistaken for a module.
     """
     starts = [m.start() for m in _DEFINE_RE.finditer(text)]
     modules: List[MetroModule] = []
@@ -163,12 +224,16 @@ def split_plain_bundle(text: str) -> List[MetroModule]:
             pass
         if tail is None:
             continue
-        body = segment[len("__d("):tail.start() + 1]
-        module = MetroModule(id=int(tail.group(1)),
-                             name=(tail.group(3) or "").strip() or _export_name(body),
-                             deps=_parse_ids(tail.group(2)))
-        header = (f"// Module ID: {module.id}\n// Name: {module.name or '?'}\n"
-                  f"// Dependencies: {module.deps}\n\n")
+        body = segment[len("__d("): tail.start() + 1]
+        module = MetroModule(
+            id=int(tail.group(1)),
+            name=(tail.group(3) or "").strip() or _export_name(body),
+            deps=_parse_ids(tail.group(2)),
+        )
+        header = (
+            f"// Module ID: {module.id}\n// Name: {module.name or '?'}\n//"
+            f" Dependencies: {module.deps}\n\n"
+        )
         module.code = header + format_js(body)
         modules.append(module)
     return modules
@@ -177,16 +242,21 @@ def split_plain_bundle(text: str) -> List[MetroModule]:
 def _export_name(factory: str) -> str:
     """
     Purpose:
-        Name a plain-bundle module after its first named export, the way hermes-decomp names Hermes modules.
+        Name a plain-bundle module after its first named export, the way
+        hermes-decomp names Hermes modules.
 
     Parameters:
         factory: The module's factory function source.
 
     Returns:
-        The export name, or an empty string when the module only has a default export or none.
+        The export name, or an empty string when the module only has a default
+        export or none.
 
     Implementation notes:
-        A Metro factory's sixth parameter is the module's exports object, whatever the minifier renamed it to, so assignments to it name what the module provides; "default" and "__esModule" say nothing about the module and are skipped.
+        A Metro factory's sixth parameter is the module's exports object,
+        whatever the minifier renamed it to, so assignments to it name what the
+        module provides; "default" and "__esModule" say nothing about the
+        module and are skipped.
     """
     params = _FACTORY_PARAMS_RE.match(factory)
     if not params:
@@ -194,7 +264,9 @@ def _export_name(factory: str) -> str:
     names = [p.strip() for p in params.group(1).split(",")]
     if len(names) < 6 or not names[5]:
         return ""
-    for match in re.finditer(r"\b" + re.escape(names[5]) + r"\.([A-Za-z_$][\w$]*)\s*=(?!=)", factory):
+    for match in re.finditer(
+        r"\b" + re.escape(names[5]) + r"\.([A-Za-z_$][\w$]*)\s*=(?!=)", factory
+    ):
         if match.group(1) not in ("default", "__esModule"):
             return match.group(1)
     return ""
@@ -216,7 +288,14 @@ def format_js(code: str, indent: str = "  ") -> str:
         O(n) in the code size.
 
     Implementation notes:
-        A line break goes after "{" and ";" and around "}", but only outside strings, template literals, regular expressions and comments, which are tracked with a small state machine. A "/" starts a regular expression when the last significant character or keyword could not end an expression -- the usual heuristic, which can misjudge a few edge cases; when it does, only the line breaks inside that stretch are affected, because nothing but whitespace is ever inserted. Semicolons inside parentheses are left alone so a for(;;) header stays on one line.
+        A line break goes after "{" and ";" and around "}", but only outside
+        strings, template literals, regular expressions and comments, which are
+        tracked with a small state machine. A "/" starts a regular expression
+        when the last significant character or keyword could not end an
+        expression -- the usual heuristic, which can misjudge a few edge cases;
+        when it does, only the line breaks inside that stretch are affected,
+        because nothing but whitespace is ever inserted. Semicolons inside
+        parentheses are left alone so a for(;;) header stays on one line.
     """
     out: List[str] = []
     depth = 0
@@ -244,11 +323,13 @@ def format_js(code: str, indent: str = "  ") -> str:
             j = i + 1
             while j < n and code[j] != ch and code[j] != "\n":
                 j += 2 if code[j] == "\\" else 1
-            out.append(code[i:j + 1])
+            out.append(code[i: j + 1])
             i = j + 1
             last_sig, last_word = ch, ""
             continue
-        if ch == "`" or (ch == "}" and template_stack and template_stack[-1] == depth):
+        if ch == "`" or (
+            ch == "}" and template_stack and template_stack[-1] == depth
+        ):
             if ch == "}":
                 template_stack.pop()
             j = i + 1
@@ -262,12 +343,12 @@ def format_js(code: str, indent: str = "  ") -> str:
                     break
                 j += 1
             if j < n and code[j] == "$":
-                out.append(code[i:j + 2])
+                out.append(code[i: j + 2])
                 template_stack.append(depth)
                 i = j + 2
                 last_sig, last_word = "{", ""
             else:
-                out.append(code[i:j + 1])
+                out.append(code[i: j + 1])
                 i = j + 1
                 last_sig, last_word = "`", ""
             continue
@@ -283,7 +364,11 @@ def format_js(code: str, indent: str = "  ") -> str:
             out.append(code[i:j])
             i = j
             continue
-        if ch == "/" and (last_sig == "" or last_sig in _REGEX_PRECEDERS or last_word in _REGEX_KEYWORDS):
+        if ch == "/" and (
+            last_sig == ""
+            or last_sig in _REGEX_PRECEDERS
+            or last_word in _REGEX_KEYWORDS
+        ):
             j = i + 1
             in_class = False
             while j < n and code[j] != "\n":
@@ -340,7 +425,10 @@ def format_js(code: str, indent: str = "  ") -> str:
             last_sig, last_word = ch, ""
         i += 1
     text = "".join(out)
-    return "\n".join(line.rstrip() for line in text.split("\n") if line.strip()) + "\n"
+    return (
+        "\n".join(line.rstrip() for line in text.split("\n") if line.strip())
+        + "\n"
+    )
 
 
 def _closure(starts: Iterable[int], deps: Dict[int, List[int]]) -> Set[int]:
@@ -362,21 +450,38 @@ def _closure(starts: Iterable[int], deps: Dict[int, List[int]]) -> Set[int]:
         if current in seen:
             continue
         seen.add(current)
-        stack.extend(d for d in deps.get(current, ()) if d not in seen and d in deps)
+        stack.extend(
+            d for d in deps.get(current, ()) if d not in seen and d in deps
+        )
     return seen
 
 
 LIBRARY_MARKERS = (
-    '"RNCWebView', '"RNCAsyncStorage"', '"RNAsyncStorage"', '"AsyncStorageError"', '"[AsyncStorage]',
-    '"[@RNC/AsyncStorage]', "CryptoJS", '"RNCNetInfo', '"RNGestureHandlerModule"', '"ReanimatedModule"',
-    '"RNSScreen', '"RNCSafeArea', '"RNKeychainManager"', '"RNEncryptedStorage"', '"@@redux/INIT',
+    '"RNCWebView',
+    '"RNCAsyncStorage"',
+    '"RNAsyncStorage"',
+    '"AsyncStorageError"',
+    '"[AsyncStorage]',
+    '"[@RNC/AsyncStorage]',
+    "CryptoJS",
+    '"RNCNetInfo',
+    '"RNGestureHandlerModule"',
+    '"ReanimatedModule"',
+    '"RNSScreen',
+    '"RNCSafeArea',
+    '"RNKeychainManager"',
+    '"RNEncryptedStorage"',
+    '"@@redux/INIT',
 )
 
 
-def library_modules(modules: List[MetroModule], candidates: Set[int]) -> Set[int]:
+def library_modules(
+    modules: List[MetroModule], candidates: Set[int]
+) -> Set[int]:
     """
     Purpose:
-        Pick out the third-party library modules among the app-region candidates.
+        Pick out the third-party library modules among the app-region
+        candidates.
 
     Parameters:
         modules: All modules.
@@ -386,12 +491,26 @@ def library_modules(modules: List[MetroModule], candidates: Set[int]) -> Set[int
         The candidate ids whose code carries a library's own marker string.
 
     Implementation notes:
-        A Hermes bundle keeps no file paths, so every npm package the app imports sits in the app region beside the app's own screens: a benchmark app had react-native-webview's origin matcher and all of crypto-js there, and the analysis reported their internals as the app's flaws. Each marker is a string only that library's own code carries - its native module or component name, its error-message prefix, the global its UMD wrapper registers - so an app module that merely uses the library (which reaches it through a module id) does not match.
+        A Hermes bundle keeps no file paths, so every npm package the app
+        imports sits in the app region beside the app's own screens: a
+        benchmark app had react-native-webview's origin matcher and all of
+        crypto-js there, and the analysis reported their internals as the app's
+        flaws. Each marker is a string only that library's own code carries -
+        its native module or component name, its error-message prefix, the
+        global its UMD wrapper registers - so an app module that merely uses
+        the library (which reaches it through a module id) does not match.
     """
-    return {m.id for m in modules if m.id in candidates and any(marker in m.code for marker in LIBRARY_MARKERS)}
+    return {
+        m.id
+        for m in modules
+        if m.id in candidates
+        and any(marker in m.code for marker in LIBRARY_MARKERS)
+    }
 
 
-def classify_modules(modules: List[MetroModule]) -> Tuple[int, Set[int], Set[int]]:
+def classify_modules(
+    modules: List[MetroModule],
+) -> Tuple[int, Set[int], Set[int]]:
     """
     Purpose:
         Split a bundle's modules into the app region and the framework.
@@ -400,10 +519,27 @@ def classify_modules(modules: List[MetroModule]) -> Tuple[int, Set[int], Set[int
         modules: All modules.
 
     Returns:
-        The entry id, the app-region ids (entry included) and the framework ids.
+        The entry id, the app-region ids (entry included) and the framework
+        ids.
 
     Implementation notes:
-        The entry is module 0, Metro's main module, or the lowest id when there is no 0. The framework root is the entry dependency that another entry dependency also reaches -- the app's root component imports react-native, never the reverse -- taking the one with the largest closure; that closure is the framework. Picking simply the largest closure would choose the app's root, whose closure contains react-native's. When no dependency is shared that way, the module with the most direct dependencies is taken, which is react-native's index in every Metro bundle. Every other dependency of the entry is an app root, and the app region is what those roots reach outside the framework. Third-party libraries the app imports are then taken out: a module carrying a library's marker (library_modules) is a barrier, and the app region is recomputed without passing through one, so a library and everything only it reaches go to the framework side while a small re-export module the app imports directly stays. A module reached by nothing at all is counted as framework, since the app's own code is always reachable from its entry.
+        The entry is module 0, Metro's main module, or the lowest id when there
+        is no 0. The framework root is the entry dependency that another entry
+        dependency also reaches -- the app's root component imports
+        react-native, never the reverse -- taking the one with the largest
+        closure; that closure is the framework. Picking simply the largest
+        closure would choose the app's root, whose closure contains
+        react-native's. When no dependency is shared that way, the module with
+        the most direct dependencies is taken, which is react-native's index in
+        every Metro bundle. Every other dependency of the entry is an app root,
+        and the app region is what those roots reach outside the framework.
+        Third-party libraries the app imports are then taken out: a module
+        carrying a library's marker (library_modules) is a barrier, and the app
+        region is recomputed without passing through one, so a library and
+        everything only it reaches go to the framework side while a small
+        re-export module the app imports directly stays. A module reached by
+        nothing at all is counted as framework, since the app's own code is
+        always reachable from its entry.
     """
     deps = {m.id: m.deps for m in modules}
     if not deps:
@@ -413,10 +549,15 @@ def classify_modules(modules: List[MetroModule]) -> Tuple[int, Set[int], Set[int
     if not roots:
         return entry, {entry}, set(deps) - {entry}
     closures = {root: _closure([root], deps) for root in roots}
-    shared = [root for root in roots
-              if any(root in closures[other] for other in roots if other != root)]
+    shared = [
+        root
+        for root in roots
+        if any(root in closures[other] for other in roots if other != root)
+    ]
     if shared:
-        framework_root = max(shared, key=lambda root: (len(closures[root]), -root))
+        framework_root = max(
+            shared, key=lambda root: (len(closures[root]), -root)
+        )
     else:
         framework_root = max(deps, key=lambda mid: (len(deps[mid]), -mid))
     framework = _closure([framework_root], deps)
@@ -424,7 +565,10 @@ def classify_modules(modules: List[MetroModule]) -> Tuple[int, Set[int], Set[int
     app = (_closure(app_roots, deps) - framework) | {entry}
     libraries = library_modules(modules, app - {entry} - set(app_roots))
     if libraries:
-        barred = {mid: [d for d in ds if d not in libraries] for mid, ds in deps.items()}
+        barred = {
+            mid: [d for d in ds if d not in libraries]
+            for mid, ds in deps.items()
+        }
         app = (_closure(app_roots, barred) - framework - libraries) | {entry}
     return entry, app, set(deps) - app
 
@@ -441,16 +585,22 @@ def _safe_file_name(module: MetroModule) -> str:
         "<id>_<name>.js", or "<id>.js" when no name survived.
 
     Security considerations:
-        The name comes from the bundle; only letters, digits and a few punctuation characters are kept, and the length is bounded.
+        The name comes from the bundle; only letters, digits and a few
+        punctuation characters are kept, and the length is bounded.
     """
-    name = _SAFE_RE.sub("_", module.name)[:60].strip("._") if module.name else ""
+    name = (
+        _SAFE_RE.sub("_", module.name)[:60].strip("._") if module.name else ""
+    )
     return f"{module.id}_{name}.js" if name else f"{module.id}.js"
 
 
-def write_module_tree(modules: List[MetroModule], root, verbose: bool = False) -> Optional[ModuleTree]:
+def write_module_tree(
+    modules: List[MetroModule], root, verbose: bool = False
+) -> Optional[ModuleTree]:
     """
     Purpose:
-        Write the modules into app_modules/ and framework_modules/ under the analysis root.
+        Write the modules into app_modules/ and framework_modules/ under the
+        analysis root.
 
     Parameters:
         modules: All modules.
@@ -464,7 +614,8 @@ def write_module_tree(modules: List[MetroModule], root, verbose: bool = False) -
         Creates the two directories and writes one file per module.
 
     Security considerations:
-        Every target is resolved and checked to lie inside the root before writing.
+        Every target is resolved and checked to lie inside the root before
+        writing.
     """
     if not modules:
         return None
@@ -483,6 +634,9 @@ def write_module_tree(modules: List[MetroModule], root, verbose: bool = False) -
         tree.files[module.id] = rel
         tree.names[module.id] = module.name
         tree.deps[module.id] = module.deps
-    verbose_print(f"Metro modules: {plural(len(app), 'app-region module')}, "
-                  f"{plural(len(framework), 'framework module')} (entry {entry})", verbose)
+    verbose_print(
+        f"Metro modules: {plural(len(app), 'app-region module')},"
+        f" {plural(len(framework), 'framework module')} (entry {entry})",
+        verbose,
+    )
     return tree

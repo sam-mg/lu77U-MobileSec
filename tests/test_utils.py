@@ -3,16 +3,24 @@
 Module: test_utils
 
 Purpose:
-    Verbose-log redaction, the curation that decides what reaches the scan log, the string helpers that feed reports, and the lookup that finds the command-line tools installed beside the interpreter.
+    Verbose-log redaction, the curation that decides what reaches the scan log,
+    the string helpers that feed reports, and the lookup that finds the
+    command-line tools installed beside the interpreter.
 
 Responsibilities:
-    Pin that secrets never survive into a log line, that URL extraction and truncation behave, that the scan log carries the narrative of a run without the engine's internal chatter and without ever swallowing a problem, and that a tool in the running venv is found with the venv not on PATH.
+    Pin that secrets never survive into a log line, that URL extraction and
+    truncation behave, that the scan log carries the narrative of a run without
+    the engine's internal chatter and without ever swallowing a problem, and
+    that a tool in the running venv is found with the venv not on PATH.
 
 Dependencies:
     pytest and the verbose, string and system helper modules.
 
 Security considerations:
-    The redaction cases are the control that keeps API keys, bearer tokens and passwords out of the log file and the live log, both of which are written to disk and shown in the browser. A gap here leaks a real credential from the user's own configuration.
+    The redaction cases are the control that keeps API keys, bearer tokens and
+    passwords out of the log file and the live log, both of which are written
+    to disk and shown in the browser. A gap here leaks a real credential from
+    the user's own configuration.
 """
 
 import hmac
@@ -22,14 +30,21 @@ import sys
 import pytest
 
 from lu77U_MobileSec.utils import system
-from lu77U_MobileSec.utils.string_utils import extract_urls_from_text, truncate_text
+from lu77U_MobileSec.utils.string_utils import (
+    extract_urls_from_text,
+    truncate_text,
+)
 from lu77U_MobileSec.utils.verbose import redact
 
 
 def _contains_constant_time(haystack, needle):
     """
     Purpose:
-        Decide whether needle occurs anywhere in haystack by comparing every window with hmac.compare_digest and combining the results without short-circuiting, rather than relying on the interpreter's own substring search, since what this checks for is a credential that redaction is supposed to have removed.
+        Decide whether needle occurs anywhere in haystack by comparing every
+        window with hmac.compare_digest and combining the results without
+        short-circuiting, rather than relying on the interpreter's own
+        substring search, since what this checks for is a credential that
+        redaction is supposed to have removed.
 
     Parameters:
         haystack: The text to search.
@@ -43,7 +58,7 @@ def _contains_constant_time(haystack, needle):
         return True
     found = False
     for start in range(len(haystack) - width + 1):
-        found |= hmac.compare_digest(haystack[start:start + width], needle)
+        found |= hmac.compare_digest(haystack[start: start + width], needle)
     return found
 
 
@@ -52,27 +67,43 @@ class TestRedact:
     Purpose:
         Masking of secrets in log lines.
     """
-    @pytest.mark.parametrize("text,secret", [
-        ("GET https://x/models?key=AIzaSyABCDEF123 failed", "AIzaSyABCDEF123"),
-        ("POST /v1?api_key=sk-live-9999 ->500", "sk-live-9999"),
-        ("Authorization: Bearer sk-ant-api03-abc.def", "sk-ant-api03-abc.def"),
-        ('{"api_key": "sk-12345", "model": "x"}', "sk-12345"),
-        ("password=hunter2&next=/", "hunter2"),
-    ])
+
+    @pytest.mark.parametrize(
+        "text,secret",
+        [
+            (
+                "GET https://x/models?key=AIzaSyABCDEF123 failed",
+                "AIzaSyABCDEF123",
+            ),
+            ("POST /v1?api_key=sk-live-9999 ->500", "sk-live-9999"),
+            (
+                "Authorization: Bearer sk-ant-api03-abc.def",
+                "sk-ant-api03-abc.def",
+            ),
+            ('{"api_key": "sk-12345", "model": "x"}', "sk-12345"),
+            ("password=hunter2&next=/", "hunter2"),
+        ],
+    )
     def test_secrets_are_masked(self, text, secret):
         """
         Purpose:
-            Pin that each shape a credential arrives in is masked out of the line.
+            Pin that each shape a credential arrives in is masked out of the
+            line.
 
         Parameters:
             text: A log line carrying a secret.
             secret: The substring that must not survive.
 
         Implementation notes:
-            The cases cover a query parameter, a request body, an authorization header and a form field, because a log line is assembled from whichever of these the failing call happened to use.
+            The cases cover a query parameter, a request body, an authorization
+            header and a form field, because a log line is assembled from
+            whichever of these the failing call happened to use.
 
         Security considerations:
-            The values here are invented and match no real credential. Both halves are asserted, that the secret is gone and that a mask is present, so a redaction that dropped the line entirely instead of masking it would still be caught.
+            The values here are invented and match no real credential. Both
+            halves are asserted, that the secret is gone and that a mask is
+            present, so a redaction that dropped the line entirely instead of
+            masking it would still be caught.
         """
         out = redact(text)
         assert not _contains_constant_time(out, secret)
@@ -81,12 +112,16 @@ class TestRedact:
     def test_surrounding_text_survives(self):
         """
         Purpose:
-            Pin that redaction masks only the secret and leaves the rest of the line readable.
+            Pin that redaction masks only the secret and leaves the rest of the
+            line readable.
 
         Implementation notes:
-            A redaction that blanked the whole line would be safe and useless: the line exists to say which call failed.
+            A redaction that blanked the whole line would be safe and useless:
+            the line exists to say which call failed.
         """
-        assert redact("GET https://x/models?key=AAA failed").startswith("GET https://x/models?key=")
+        assert redact("GET https://x/models?key=AAA failed").startswith(
+            "GET https://x/models?key="
+        )
 
     def test_plain_messages_are_untouched(self):
         """
@@ -102,37 +137,48 @@ class TestRedact:
             Pin that a non-string argument is coerced rather than raising.
 
         Implementation notes:
-            Redaction sits in the logging path, so raising there would turn a diagnostic line into a crash.
+            Redaction sits in the logging path, so raising there would turn a
+            diagnostic line into a crash.
         """
         assert redact(42) == "42"
+
 
 class TestExtractUrls:
     """
     Purpose:
         Pulling URLs out of free text.
     """
+
     def test_full_url_including_path_and_query(self):
         """
         Purpose:
             Pin that a URL is extracted whole, with its path and query intact.
         """
-        urls = extract_urls_from_text("see https://a.example.com/p?q=1&r=2 now")
+        urls = extract_urls_from_text(
+            "see https://a.example.com/p?q=1&r=2 now"
+        )
         assert urls == ["https://a.example.com/p?q=1&r=2"]
 
     def test_trailing_sentence_punctuation_is_dropped(self):
         """
         Purpose:
-            Pin that a full stop ending the sentence is not taken as part of the URL.
+            Pin that a full stop ending the sentence is not taken as part of
+            the URL.
         """
-        assert extract_urls_from_text("go to http://b.test/x.") == ["http://b.test/x"]
+        assert extract_urls_from_text("go to http://b.test/x.") == [
+            "http://b.test/x"
+        ]
 
     def test_character_class_is_not_an_accidental_range(self):
         """
         Purpose:
-            Pin that text with no link in it yields nothing, including an email address.
+            Pin that text with no link in it yields nothing, including an email
+            address.
 
         Implementation notes:
-            The original pattern wrote a character class whose hyphen formed a range spanning most of ASCII, so it matched almost any text. These two cases fail loudly if that shape comes back.
+            The original pattern wrote a character class whose hyphen formed a
+            range spanning most of ASCII, so it matched almost any text. These
+            two cases fail loudly if that shape comes back.
         """
         assert extract_urls_from_text("mailto:someone@example.com") == []
         assert extract_urls_from_text("no links here") == []
@@ -152,11 +198,13 @@ class TestExtractUrls:
         """
         assert extract_urls_from_text("") == []
 
+
 class TestTruncate:
     """
     Purpose:
         Shortening text to a length budget.
     """
+
     def test_short_text_is_returned_as_is(self):
         """
         Purpose:
@@ -167,7 +215,8 @@ class TestTruncate:
     def test_long_text_keeps_the_length_budget(self):
         """
         Purpose:
-            Pin that truncated text fits the budget including its ellipsis rather than exceeding it by three characters.
+            Pin that truncated text fits the budget including its ellipsis
+            rather than exceeding it by three characters.
         """
         out = truncate_text("x" * 100, max_length=20)
         assert len(out) == 20 and out.endswith("...")
@@ -176,15 +225,21 @@ class TestTruncate:
 class TestScanLogIsCurated:
     """
     Purpose:
-        That the scan log carries the narrative of a run and not the engine's internal chatter.
+        That the scan log carries the narrative of a run and not the engine's
+        internal chatter.
 
     Attributes:
         KEEP: One line of each shape the scan log is supposed to carry.
-        DROP: One line of each kind of chatter that made a real scan log unreadable.
+        DROP: One line of each kind of chatter that made a real scan log
+            unreadable.
 
     Implementation notes:
-        A real run emits around 1500 lines to say what 90 lines say better, which does not dilute the signal so much as bury it. The terminal still receives everything under the verbose flag; this is only about what reaches the live log and the log file.
+        A real run emits around 1500 lines to say what 90 lines say better,
+        which does not dilute the signal so much as bury it. The terminal still
+        receives everything under the verbose flag; this is only about what
+        reaches the live log and the log file.
     """
+
     KEEP = [
         "BasicInfoExtractor initializing",
         "Androguard available: True",
@@ -217,10 +272,16 @@ class TestScanLogIsCurated:
         "Code graph built: 19 app classes, 20 flagged files",
         "Running agentic (tool-using) analysis...",
         "Fan-out: 5 region agents - region-1-a(110)",
-        "Partitioning 360 flagged nodes over 6696 call edges from 8 entry points",
+        (
+            "Partitioning 360 flagged nodes over 6696 call edges from 8 entry"
+            " points"
+        ),
         "Starting Ollama analysis - Prompt: 36554 chars, System: 135651 chars",
         "The LLM is requesting to read `sources/a/B.java`.",
-        "Giving read access to `sources/a/B.java` (283 lines sent to the LLM).",
+        (
+            "Giving read access to `sources/a/B.java` (283 lines sent to the"
+            " LLM)."
+        ),
         "Processing response text",
         "Successfully parsed as direct JSON",
         "Parsed JSON is a list with 1 items",
@@ -235,7 +296,10 @@ class TestScanLogIsCurated:
         "Total time taken: 1462.25 seconds",
         "Gates: 7/47 findings adjusted by the mechanical checks",
         "Verifying rule findings: batch 1/1 (3 findings)",
-        "Chains: 153 candidates, evaluating the top 24 (priority chains first)",
+        (
+            "Chains: 153 candidates, evaluating the top 24 (priority chains"
+            " first)"
+        ),
         "Chains: 0 confirmed of 24 candidates",
         "JSONExporter initialized",
         "Starting JSON export",
@@ -282,7 +346,8 @@ class TestScanLogIsCurated:
     def test_internal_chatter_is_dropped(self, message):
         """
         Purpose:
-            Pin that each kind of internal chatter is not treated as a milestone.
+            Pin that each kind of internal chatter is not treated as a
+            milestone.
 
         Parameters:
             message: A log line the scan log is supposed to drop.
@@ -291,24 +356,30 @@ class TestScanLogIsCurated:
 
         assert not is_milestone(message)
 
-    @pytest.mark.parametrize("message", [
-        "Could not read /x/y.java: permission denied",
-        "JADX decompilation failed",
-        "Semgrep: timed out after 600s; skipping",
-        "WARNING: provider returned no findings",
-        "Scan stopped by user",
-        "ilspycmd is not configured or on PATH",
-    ])
+    @pytest.mark.parametrize(
+        "message",
+        [
+            "Could not read /x/y.java: permission denied",
+            "JADX decompilation failed",
+            "Semgrep: timed out after 600s; skipping",
+            "WARNING: provider returned no findings",
+            "Scan stopped by user",
+            "ilspycmd is not configured or on PATH",
+        ],
+    )
     def test_problems_are_never_filtered_out(self, message):
         """
         Purpose:
-            Pin that failures, warnings and refusals always reach the log whatever else is filtered.
+            Pin that failures, warnings and refusals always reach the log
+            whatever else is filtered.
 
         Parameters:
             message: A line reporting a problem.
 
         Implementation notes:
-            An allowlist that swallows errors turns a quiet log into a lying one, which is worse than a noisy one because the user reads a scan that hid its failures as a scan that found nothing.
+            An allowlist that swallows errors turns a quiet log into a lying
+            one, which is worse than a noisy one because the user reads a scan
+            that hid its failures as a scan that found nothing.
         """
         from lu77U_MobileSec.utils.verbose import is_milestone
 
@@ -317,13 +388,17 @@ class TestScanLogIsCurated:
     def test_the_sink_only_receives_milestones(self):
         """
         Purpose:
-            Pin end to end that a registered sink receives the narrative lines and neither of the chatter lines.
+            Pin end to end that a registered sink receives the narrative lines
+            and neither of the chatter lines.
 
         Side effects:
-            Registers a sink for the duration of the test and removes it afterwards.
+            Registers a sink for the duration of the test and removes it
+            afterwards.
 
         Implementation notes:
-            Asserted through the real registration path rather than by calling the filter directly, because the filter being right and the sink being fed unfiltered are two different bugs.
+            Asserted through the real registration path rather than by calling
+            the filter directly, because the filter being right and the sink
+            being fed unfiltered are two different bugs.
         """
         from lu77U_MobileSec.utils import verbose as vmod
 
@@ -336,42 +411,56 @@ class TestScanLogIsCurated:
             vmod.verbose_print("Decompilation failed: no output")
         finally:
             vmod.unregister_sink(seen.append)
-        assert seen == ["Package name: com.example",
-                        "Decompilation failed: no output"]
+        assert seen == [
+            "Package name: com.example",
+            "Decompilation failed: no output",
+        ]
 
     def test_the_terminal_still_receives_everything(self, capsys):
         """
         Purpose:
-            Pin that the verbose flag puts chatter on the terminal even though it never reaches the log.
+            Pin that the verbose flag puts chatter on the terminal even though
+            it never reaches the log.
 
         Parameters:
             capsys: Captures what was printed.
 
         Implementation notes:
-            The terminal is the debugging channel and keeps the detail; curation applies to the log the user reads, not to the output a developer turned on deliberately.
+            The terminal is the debugging channel and keeps the detail;
+            curation applies to the log the user reads, not to the output a
+            developer turned on deliberately.
         """
         from lu77U_MobileSec.utils import verbose as vmod
 
-        vmod.verbose_print("is_framework_layout_file called for: A.java", verbose=True)
+        vmod.verbose_print(
+            "is_framework_layout_file called for: A.java", verbose=True
+        )
         assert "is_framework_layout_file" in capsys.readouterr().out
 
     def test_redaction_still_applies_to_what_survives(self):
         """
         Purpose:
-            Pin that a line which passes curation is still redacted before it reaches the sink.
+            Pin that a line which passes curation is still redacted before it
+            reaches the sink.
 
         Side effects:
-            Registers a sink for the duration of the test and removes it afterwards.
+            Registers a sink for the duration of the test and removes it
+            afterwards.
 
         Security considerations:
-            Curation and redaction are separate steps, and a line that qualifies as a milestone can carry a credential in a command it is reporting. This pins that surviving the filter does not mean bypassing the mask.
+            Curation and redaction are separate steps, and a line that
+            qualifies as a milestone can carry a credential in a command it is
+            reporting. This pins that surviving the filter does not mean
+            bypassing the mask.
         """
         from lu77U_MobileSec.utils import verbose as vmod
 
         seen = []
         vmod.register_sink(seen.append)
         try:
-            vmod.verbose_print("Running: adb shell curl 'https://x/?api_key=SECRETVALUE'")
+            vmod.verbose_print(
+                "Running: adb shell curl 'https://x/?api_key=SECRETVALUE'"
+            )
         finally:
             vmod.unregister_sink(seen.append)
         assert seen and "SECRETVALUE" not in seen[0]
@@ -380,7 +469,8 @@ class TestScanLogIsCurated:
 class TestFindTool:
     """
     Purpose:
-        Pin that a tool installed beside the running interpreter is found when its directory is not on PATH, and that PATH still wins.
+        Pin that a tool installed beside the running interpreter is found when
+        its directory is not on PATH, and that PATH still wins.
     """
 
     @staticmethod
@@ -402,10 +492,13 @@ class TestFindTool:
         path.chmod(0o755)
         return path
 
-    def test_a_tool_beside_the_interpreter_is_found_off_path(self, monkeypatch, tmp_path):
+    def test_a_tool_beside_the_interpreter_is_found_off_path(
+        self, monkeypatch, tmp_path
+    ):
         """
         Purpose:
-            The venv's bin directory is not on PATH, as when the venv's python is run by its full path.
+            The venv's bin directory is not on PATH, as when the venv's python
+            is run by its full path.
 
         Parameters:
             monkeypatch: pytest fixture.
@@ -422,7 +515,8 @@ class TestFindTool:
     def test_path_is_preferred(self, monkeypatch, tmp_path):
         """
         Purpose:
-            A tool the user put on PATH is the one run, even when the venv has its own copy.
+            A tool the user put on PATH is the one run, even when the venv has
+            its own copy.
 
         Parameters:
             monkeypatch: pytest fixture.

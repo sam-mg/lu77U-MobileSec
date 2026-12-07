@@ -3,7 +3,8 @@
 Module: lu77U_MobileSec.analyzers.sast.extractors
 
 Purpose:
-    Namespace for the per-artifact fact extractors (manifest, resources, certificates, native libraries) that feed the SAST rule engine.
+    Namespace for the per-artifact fact extractors (manifest, resources,
+    certificates, native libraries) that feed the SAST rule engine.
 
 Responsibilities:
     None beyond marking the directory as a package.
